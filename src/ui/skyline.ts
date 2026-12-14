@@ -185,6 +185,7 @@ export class Skyline {
     private previewId: string | undefined;
     /** The marquee's backdrop layer and what it draws; the text layer above it follows focus on its own. */
     private art: HTMLElement | undefined;
+    private pendingLogo: HTMLImageElement | undefined;
     private artKey: string | undefined;
     /** TVRootHeroBackdrop.hasDisplayedArtwork: only artwork after the first crossfades. */
     private artShown = false;
@@ -782,7 +783,14 @@ export class Skyline {
         this.cancelFade();
         this.cancelFade = () => undefined;
         if (background !== undefined) this.artShown = true;
-        const clear = (): void => { for (const old of Array.from(this.marquee.querySelectorAll(".skyline-marquee-art"))) if (old !== layer) old.remove(); };
+        const clear = (): void => {
+            for (const old of Array.from(this.marquee.querySelectorAll(".skyline-marquee-art"))) {
+                if (old === layer) continue;
+                // Clearing src stops a backdrop a rolled-past card is still downloading, and its main-thread tint decode on load.
+                for (const image of Array.from(old.querySelectorAll("img"))) image.removeAttribute("src");
+                old.remove();
+            }
+        };
         if (!fade) { clear(); return; }
         // An empty layer has nothing to fade in, so the outgoing art fades out instead.
         if (layer.childElementCount > 0) layer.classList.add("skyline-art-enter");
@@ -859,6 +867,9 @@ export class Skyline {
         this.fillDetails(layer, card, continuing);
         // `.transaction { $0.animation = nil }`: the new text replaces the old in the same frame.
         for (const old of Array.from(this.marquee.querySelectorAll(".skyline-marquee-layer"))) old.remove();
+        // The previous card's logo is not in its layer until decoded, so its download is stopped here.
+        this.pendingLogo?.removeAttribute("src");
+        this.pendingLogo = undefined;
         this.marquee.appendChild(layer);
         // A two-line title costs the synopsis a line (Apple synopsisLineLimit).
         layer.classList.toggle("skyline-title-wrapped", title.offsetHeight > parseFloat(getComputedStyle(title).fontSize) * 1.4);
@@ -869,7 +880,9 @@ export class Skyline {
             const image = el("img", "skyline-logo");
             image.alt = title.textContent ?? "";
             image.referrerPolicy = "no-referrer";
+            this.pendingLogo = image;
             onDecoded(image, () => {
+                if (this.pendingLogo === image) this.pendingLogo = undefined;
                 if (!this.titleArt() || !layer.isConnected) return;
                 title.textContent = "";
                 title.classList.add("skyline-title-logo");
