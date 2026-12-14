@@ -15,7 +15,7 @@ import type { HomeDismissal } from "../api/detailOperations.ts";
 import { artworkMark, artworkSymbol, defaultArtwork, type ArtworkSymbol, type DefaultArtworkFactory } from "./defaultArtwork.ts";
 import { blurEpisodeStill, cardUsesBackdrop, hidesCardImage, type EpisodeSpoilerSettings } from "./episodeSpoilers.ts";
 import { thumbhashCanvas } from "./heroBackdrop.ts";
-import { el, onDecoded } from "./screen.ts";
+import { el } from "./screen.ts";
 import type { MediaChoice } from "./watchPartyChoice.ts";
 
 /** Home artwork widths in browse.css (Apple SiloTheme poster and EpisodeThumbCard widths); badges scale from them. */
@@ -207,6 +207,8 @@ export function artwork(className: string, reference: string | undefined, baseUr
     // The signed URL authorizes itself; send nothing else about the app to the image host.
     image.referrerPolicy = "no-referrer";
     image.addEventListener("error", () => {
+        // A downscaled copy that fails to load falls back to the original art.
+        if (image.src !== src) { image.src = src; return; }
         if (image.parentNode === box) {
             box.removeChild(image);
         }
@@ -214,11 +216,66 @@ export function artwork(className: string, reference: string | undefined, baseUr
     });
     // AsyncImageView fades a loaded image in with easeOut(fastDuration) unless a decode was already in memory
     // (silo-apple 85679e7 `Components/Images/AsyncImageView.swift:80-86`, `:123`; `Theme/SiloTheme.swift:164`).
-    onDecoded(image, () => image.classList.add("is-loaded"));
+    let shrinking = false;
+    image.addEventListener("load", () => {
+        const loaded = (): void => { image.classList.add("is-loaded"); };
+        if (shrinking || image.src !== src) { void image.decode().then(loaded, loaded); return; }
+        const size = drawnSize(image, box);
+        if (size === undefined) { void image.decode().then(loaded, loaded); return; }
+        shrinking = true;
+        void downscaledArtwork(src, size).then(small => {
+            if (small === undefined || !image.isConnected) { void image.decode().then(loaded, loaded); return; }
+            image.src = small;
+        });
+    });
     image.src = src;
     if (image.complete && image.naturalWidth > 0) image.classList.add("is-cached");
     box.appendChild(image);
     return box;
+}
+
+/** Card art is downscaled once it is drawn below this share of its natural size. */
+const DOWNSCALE_BELOW = 0.8;
+/** Headroom over the box, so the 1.05 focus scale still draws from real pixels. */
+const DOWNSCALE_HEADROOM = 1.1;
+
+/**
+ * The pixel size an image covers its box at (object-fit: cover), with headroom, when that is well below its
+ * natural size. A 1920 px backdrop on a 360 px card cost the Mali-G31 QE55Q60C (Tizen 9) about 300 ms
+ * of raster decode each, repeated whenever the decode cache evicted it, which stalled every rail and grid.
+ */
+function drawnSize(image: HTMLImageElement, box: HTMLElement): { width: number; height: number } | undefined {
+    const naturalWidth = image.naturalWidth, naturalHeight = image.naturalHeight;
+    const width = box.clientWidth, height = box.clientHeight;
+    if (naturalWidth <= 0 || naturalHeight <= 0 || width <= 0 || height <= 0) return undefined;
+    const scale = Math.max(width / naturalWidth, height / naturalHeight) * DOWNSCALE_HEADROOM * Math.max(1, window.devicePixelRatio);
+    if (scale >= DOWNSCALE_BELOW) return undefined;
+    return { width: Math.ceil(naturalWidth * scale), height: Math.ceil(naturalHeight * scale) };
+}
+
+/**
+ * Re-encodes artwork at the size it is drawn, decoding and scaling off the main thread. Undefined when the server
+ * refuses CORS or the runtime cannot decode the type (SVG), so the caller keeps the original image.
+ * A data: URL because the widget CSP's `img-src * data:` excludes blob: (docs/tizen-platform.md).
+ */
+export async function downscaledArtwork(url: string, size: { width: number; height: number }): Promise<string | undefined> {
+    try {
+        const response = await fetch(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
+        if (!response.ok) return undefined;
+        const bitmap = await createImageBitmap(await response.blob(), { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: "medium" });
+        const canvas = new OffscreenCanvas(size.width, size.height);
+        canvas.getContext("2d")?.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        const blob = await canvas.convertToBlob({ type: "image/webp", quality: 0.9 });
+        return await new Promise<string | undefined>(resolve => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : undefined);
+            reader.onerror = () => resolve(undefined);
+            reader.readAsDataURL(blob);
+        });
+    } catch {
+        return undefined;
+    }
 }
 
 export function thumbnailProgress(fraction: number): HTMLElement {
