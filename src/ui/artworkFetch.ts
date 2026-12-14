@@ -1,6 +1,7 @@
 import type { FetchLike } from "../api/http.ts";
 
 let artworkFetch: FetchLike | undefined;
+const READ_TIMEOUT_MS = 3000;
 
 /** Platform's fetch, for reading artwork again to decode it off the main thread. Unset, artwork is drawn as served. */
 export function useArtworkFetch(fetch: FetchLike | undefined): void {
@@ -20,7 +21,8 @@ export async function artworkBitmap(url: string, size: { width: number; height: 
     const read = artworkFetch;
     if (read === undefined) return undefined;
     try {
-        const response = await read(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
+        // A loaded card waits for this copy before it fades in, so a stalled read falls back to the original.
+        const response = await read(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
         if (!response.ok) return undefined;
         return await createImageBitmap(await response.blob(), { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: "medium" });
     } catch {
