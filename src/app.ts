@@ -6,6 +6,7 @@ import { DiagnosticsCollector, type DiagnosticsDeviceInfo, type DiagnosticsIncid
 import { connect, type ConnectedServer, type SessionCoreDeps } from "./session/core.ts";
 import type { LogoutResult } from "./session/session.ts";
 import { mountBrowse, type Browse, type PlayRequest } from "./ui/browse.ts";
+import { useArtworkFetch } from "./ui/artworkFetch.ts";
 import type { WatchPartyHub } from "./ui/watchPartyHub.ts";
 import { mountExitDialog, type ExitDialog } from "./ui/exitDialog.ts";
 import { remoteKey } from "./ui/keys.ts";
@@ -120,6 +121,7 @@ export function mountApp(root: HTMLElement, options: AppOptions): SiloApp {
         triggerAutoReport();
     };
     const transient = new Map<string, string>();
+    useArtworkFetch(options.core.fetch);
     let activeCore: SessionCoreDeps = { ...options.core, clientVersion: options.core.clientVersion ?? options.player?.appVersion ?? APP_VERSION, fetch: diagnostics.navigation.timedFetch(options.core.fetch), transientAccounts: {
         secrets: openSecretStore(undefined),
         storage: { getItem: key => transient.get(key) ?? null, setItem: (key, value) => { transient.set(key, value); }, removeItem: key => { transient.delete(key); } },

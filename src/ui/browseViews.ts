@@ -17,6 +17,7 @@ import { blurEpisodeStill, cardUsesBackdrop, hidesCardImage, type EpisodeSpoiler
 import { thumbhashCanvas } from "./heroBackdrop.ts";
 import { el } from "./screen.ts";
 import type { MediaChoice } from "./watchPartyChoice.ts";
+import { artworkBitmap, canReadArtwork } from "./artworkFetch.ts";
 
 /** Home artwork widths in browse.css (Apple SiloTheme poster and EpisodeThumbCard widths); badges scale from them. */
 const HOME_POSTER_WIDTH = 176;
@@ -219,19 +220,47 @@ export function artwork(className: string, reference: string | undefined, baseUr
     let shrinking = false;
     image.addEventListener("load", () => {
         const loaded = (): void => { image.classList.add("is-loaded"); };
-        if (shrinking || image.src !== src) { void image.decode().then(loaded, loaded); return; }
-        const size = drawnSize(image, box);
+        if (image.src !== src) {
+            // A copy made for a smaller box goes back to the original, which is downscaled again for this one.
+            if (undersized(image, box)) { image.src = src; return; }
+            void image.decode().then(loaded, loaded);
+            return;
+        }
+        const size = !shrinking && canReadArtwork() ? drawnSize(image, box) : undefined;
         if (size === undefined) { void image.decode().then(loaded, loaded); return; }
         shrinking = true;
         void downscaledArtwork(src, size).then(small => {
-            if (small === undefined || !image.isConnected) { void image.decode().then(loaded, loaded); return; }
+            if (small === undefined) { void image.decode().then(loaded, loaded); return; }
+            rememberDownscaled(src, small);
             image.src = small;
         });
     });
-    image.src = src;
+    image.src = downscaledCopies.get(src) ?? src;
     if (image.complete && image.naturalWidth > 0) image.classList.add("is-cached");
     box.appendChild(image);
     return box;
+}
+
+/** Downscaled copies by original URL, so a redrawn card never decodes the original again. */
+const downscaledCopies = new Map<string, string>();
+/** About 6 MB of data: URLs at 15 KB a card. */
+const DOWNSCALED_COPIES_KEPT = 400;
+
+function rememberDownscaled(src: string, copy: string): void {
+    downscaledCopies.delete(src);
+    downscaledCopies.set(src, copy);
+    if (downscaledCopies.size > DOWNSCALED_COPIES_KEPT) {
+        const oldest = downscaledCopies.keys().next().value;
+        if (oldest !== undefined) downscaledCopies.delete(oldest);
+    }
+}
+
+/** Whether a downscaled copy has fewer pixels than its box draws. */
+function undersized(image: HTMLImageElement, box: HTMLElement): boolean {
+    const scale = Math.max(1, window.devicePixelRatio);
+    const width = box.clientWidth * scale, height = box.clientHeight * scale;
+    if (width <= 0 || height <= 0) return false;
+    return Math.max(width / image.naturalWidth, height / image.naturalHeight) > 1;
 }
 
 /** Card art is downscaled once it is drawn below this share of its natural size. */
@@ -259,13 +288,11 @@ function drawnSize(image: HTMLImageElement, box: HTMLElement): { width: number; 
  * A data: URL because the widget CSP's `img-src * data:` excludes blob: (docs/tizen-platform.md).
  */
 export async function downscaledArtwork(url: string, size: { width: number; height: number }): Promise<string | undefined> {
+    const bitmap = await artworkBitmap(url, size);
+    if (bitmap === undefined) return undefined;
     try {
-        const response = await fetch(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
-        if (!response.ok) return undefined;
-        const bitmap = await createImageBitmap(await response.blob(), { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: "medium" });
         const canvas = new OffscreenCanvas(size.width, size.height);
-        canvas.getContext("2d")?.drawImage(bitmap, 0, 0);
-        bitmap.close();
+        try { canvas.getContext("2d")?.drawImage(bitmap, 0, 0); } finally { bitmap.close(); }
         const blob = await canvas.convertToBlob({ type: "image/webp", quality: 0.9 });
         return await new Promise<string | undefined>(resolve => {
             const reader = new FileReader();

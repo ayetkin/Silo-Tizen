@@ -50,8 +50,17 @@ export function homeArtworkQuery(capability: ImageCapabilities | undefined, scal
     const name = capability.slotWidthParams.backdrop;
     const pixels = Math.ceil(1344 * Math.max(1, scale));
     if (name !== undefined && name !== "" && Number.isFinite(pixels)) query[name] = String(Math.min(pixels, MAX_SLOT_WIDTH));
+    const poster = capability.slotWidthParams.poster;
+    const posterPixels = Math.ceil(LIST_POSTER_POINTS * Math.max(1, scale));
+    if (poster !== undefined && poster !== "" && Number.isFinite(posterPixels)) query[poster] = String(Math.min(posterPixels, MAX_SLOT_WIDTH));
     return query;
 }
+
+/**
+ * Tizen divergence: the widest list poster (the 260 px section grid) with the 1.1 focus headroom. "medium" alone serves
+ * w500 posters, whose decode on a Mali-G31 Q60C (Tizen 9) stalled every rail; 286 is served at w300.
+ */
+const LIST_POSTER_POINTS = 286;
 
 /**
  * ArtworkSurface.detail on tvOS (silo-apple 5569b19 `Networking/ArtworkSurface.swift`): Home's hero and logo

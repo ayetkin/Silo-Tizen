@@ -52,3 +52,10 @@ test("the episode rail keeps the small one-size still without per-slot widths", 
     assert.deepEqual(episodeArtworkQuery(capability, 1), {});
     assert.equal(operations.listSeasonEpisodes("series:s", 1).path, "/catalog/series/series%3As/seasons/1/episodes?image_size=small");
 });
+
+test("Tizen asks list surfaces for posters at the widest list poster, so a 176 px card never decodes a w500 poster", () => {
+    const slots = { ...capability, slotWidthParams: { poster: "poster_width", backdrop: "backdrop_width", logo: "logo_width" } };
+    assert.deepEqual(homeArtworkQuery(slots, 1), { image_size: "medium", logo_width: "880", backdrop_width: "1344", poster_width: "286" });
+    assert.deepEqual(homeArtworkQuery(slots, 2), { image_size: "medium", logo_width: "1760", backdrop_width: "2688", poster_width: "572" });
+    assert.equal(detailArtworkQuery(slots, 1).poster_width, "460", "Details keeps its own poster width");
+});

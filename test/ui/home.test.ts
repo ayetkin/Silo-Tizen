@@ -1783,7 +1783,7 @@ journey("a late artwork probe defers to Card actions and preserves watched inval
     await tv.eventually(async () => !(await homeTitles(tv)).includes("movie:m0004"), "watched membership refresh retained");
     // Closing resumes the deferred reload; the landed change then rereads, as HomeViewModel never applies a read begun before it.
     await tv.eventually(async () => tv.fake.requests.filter(request => request.path.startsWith("/home/sections")).length === reads + 2, "reread after the change");
-    for (const request of tv.fake.requests.filter(request => request.path.startsWith("/home/sections")).slice(reads)) assert.equal(request.path, "/home/sections?image_size=medium&logo_width=880&backdrop_width=1344");
+    for (const request of tv.fake.requests.filter(request => request.path.startsWith("/home/sections")).slice(reads)) assert.equal(request.path, "/home/sections?image_size=medium&logo_width=880&backdrop_width=1344&poster_width=286");
 }, catalog => {
     imageCapabilities(catalog, true);
     const details = new FakeDetails();
@@ -1859,7 +1859,7 @@ journey("fresh slot sizing upgrades incomplete remembered Home artwork", async (
     await tv.page.locator('[data-view="home"] [data-section]').first().waitFor();
     const focus = await tv.focused();
     heldImageProbe.release();
-    await tv.eventually(async () => tv.fake.requests.some(request => request.path === "/home/sections?image_size=medium&logo_width=880&backdrop_width=1344"), "remembered artwork upgraded");
+    await tv.eventually(async () => tv.fake.requests.some(request => request.path === "/home/sections?image_size=medium&logo_width=880&backdrop_width=1344&poster_width=286"), "remembered artwork upgraded");
     assert.equal(await tv.focused(), focus);
 }, catalog => imageCapabilities(catalog, false), (_settings, tv) => { heldImageProbe = tv.fake.hold("/images/capabilities", true); });
 
@@ -1881,7 +1881,7 @@ journey("a pending optional image probe cannot block cold Home", async tv => {
     await tv.eventually(() => tv.page.evaluate(() => window.browseHarness.hasImageCapabilityCache()), "image capability cached");
     assert.equal(await tv.focused(), focus);
     await tv.eventually(async () => tv.fake.requests.filter(request => request.path.startsWith("/home/sections")).length === 2, "cold artwork upgraded");
-    assert.equal(tv.fake.requests.filter(request => request.path.startsWith("/home/sections"))[1]?.path, "/home/sections?image_size=medium&logo_width=880&backdrop_width=1344");
+    assert.equal(tv.fake.requests.filter(request => request.path.startsWith("/home/sections"))[1]?.path, "/home/sections?image_size=medium&logo_width=880&backdrop_width=1344&poster_width=286");
     await tv.eventually(async () => (await tv.page.locator('.skyline-marquee-art:not(.skyline-outgoing) .skyline-backdrop').getAttribute("src"))?.includes("width=1344") === true, "upgraded artwork displayed");
     assert.deepEqual(await homeTitles(tv), titles, "artwork changes cannot replace content or metadata");
     assert.equal(await tv.focused(), focus);
@@ -1950,7 +1950,7 @@ journey("a late image answer waits for Home return without replacing Details", a
 }, catalog => imageCapabilities(catalog, true), (_settings, tv) => { heldImageProbe = tv.fake.hold("/images/capabilities", true); });
 
 for (const [server, setup, expected] of [
-    ["takes per-slot widths", (catalog: FakeHome) => imageCapabilities(catalog, true), "/home/sections?image_size=medium&logo_width=880&backdrop_width=1344"],
+    ["takes per-slot widths", (catalog: FakeHome) => imageCapabilities(catalog, true), "/home/sections?image_size=medium&logo_width=880&backdrop_width=1344&poster_width=286"],
     ["takes one size only", (catalog: FakeHome) => imageCapabilities(catalog, false), "/home/sections?image_size=large"],
     ["has no image capability", () => undefined, "/home/sections?image_size=large"],
 ] as const) {
