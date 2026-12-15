@@ -61,7 +61,7 @@ function throwsWire(action: () => unknown, path: string): void {
 test("the vendored capabilities document decodes and stays unavailable while allowed is false", () => {
     const capabilities = decodeWatchTogetherCapabilities(fixture("watch_together_capabilities"));
     assert.deepEqual(capabilities, {
-        revision: "efa2c8c12c9ace1fbcf4c6e3e159a3f97ee59741f73d3ca9e303b0b1e0179cf2",
+        revision: "bc9679ad3c5c6f8c076fa48a7ef387fa214ef3cb14ea656e0f794dd3c5bb094c",
         state: "available",
         allowed: false,
         stagedSelection: true,
