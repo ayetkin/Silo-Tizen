@@ -114,15 +114,14 @@ for (const [name, root, section, row, card] of surfaces) {
             const focused = await read();
             await t.test("lift", () => assert.equal(focused.transform, "matrix(1.05, 0, 0, 1.05, 0, 0)"));
             await t.test("outline", () => assert.equal(focused.outline, "4px solid rgba(255, 255, 255, 0.7)"));
-            const posterShadow = "rgba(0, 0, 0, 0.45) 0px 8px 36px 0px";
-            // Continue Watching used to share that single poster shadow.
-            const continueShadow = `${posterShadow}, rgba(0, 0, 0, 0.5) 0px 10px 40px 0px`;
-            await t.test("shadow", () => assert.equal(focused.shadow, card === "skyline-continue" ? continueShadow : posterShadow, card === "skyline-continue" ? `Continue Watching focused shadow; the old value was ${posterShadow}` : "focused poster shadow"));
+            // Tizen divergence (docs/parity-decisions.md): focus adds no shadow. Continue Watching keeps its resting 0 4px 16px shadow.
+            await t.test("shadow", () => assert.equal(focused.shadow, rest.shadow, "focus adds no art shadow"));
             await t.test("fixed caption weight", () => assert.deepEqual(focused.weight, rest.weight, "focus never changes truncation weight"));
             const fixedCaption = card === "requests-card" || card === "calendar-event";
             const drop = Math.max(0, focused.height * 0.025 + 8 - focused.gap);
             await t.test("caption drop", () => assert.equal(focused.drop, fixedCaption ? "none" : `matrix(1, 0, 0, 1, 0, ${Number(drop.toFixed(4))})`));
-            await t.test("caption glow", () => assert.equal(focused.glow, fixedCaption ? "none" : "rgba(255, 255, 255, 0.22) 0px 0px 8px, rgba(255, 255, 255, 0.12) 0px 0px 3px"));
+            // Tizen drops the focused caption glow.
+            await t.test("caption glow", () => assert.equal(focused.glow, "none"));
             await t.test("no sheen", () => assert.equal(focused.pseudo, "none", "no system glass sheen"));
             await page.emulateMedia({ reducedMotion: "reduce" });
             const reduced = await read();

@@ -256,7 +256,7 @@ test("Requests hub has mine first, horizontal rails and a passive loaded preview
         await tv.page.emulateMedia({ reducedMotion: "reduce" });
         const focusedArt = button(tv, "request-one").locator(".browse-art");
         assert.equal(await focusedArt.evaluate(node => node.getBoundingClientRect().width), 176);
-        assert.notEqual(await focusedArt.evaluate(node => getComputedStyle(node).boxShadow), "none");
+        assert.equal(await focusedArt.evaluate(node => getComputedStyle(node).boxShadow), "none", "Tizen drops the focus shadow (docs/parity-decisions.md)");
         await tv.page.emulateMedia({ reducedMotion: "no-preference" });
         const reads = tv.fake.paths().length;
         await tv.remote(40); await tv.remote(37);
@@ -1707,7 +1707,7 @@ test("hub marquee uses Apple's title width, synopsis rhythm, rating row and focu
         await tv.page.locator(".requests-card:focus .browse-art").evaluate(node => { for (const animation of node.getAnimations()) animation.finish(); });
         assert.equal(await tv.page.locator(".requests-card:focus .browse-art").evaluate(node => { const style = getComputedStyle(node); return `${style.outlineWidth} ${style.outlineStyle} ${style.outlineColor}`; }), "4px solid rgba(255, 255, 255, 0.7)", "the focused card carries Apple's shared white outline");
         assert.equal(await tv.page.locator(".requests-card:focus .browse-art").evaluate(node => getComputedStyle(node, "::after").backgroundImage), "none", "the outlined focus treatment removes the system glass sheen");
-        assert.equal(await tv.page.locator(".requests-card:focus .browse-art").evaluate(node => getComputedStyle(node).boxShadow), "rgba(0, 0, 0, 0.45) 0px 8px 36px 0px", "the focused poster uses Apple's shared shadow");
+        assert.equal(await tv.page.locator(".requests-card:focus .browse-art").evaluate(node => getComputedStyle(node).boxShadow), "none", "Tizen drops Apple's focus shadow (docs/parity-decisions.md)");
     } finally { await tv.page.context().close(); }
 });
 

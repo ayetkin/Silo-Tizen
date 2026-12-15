@@ -18,6 +18,7 @@ import { hidesCardOverview, type EpisodeSpoilerSettings } from "./episodeSpoiler
 import { DescriptionTranslations, MARQUEE_TRANSLATION_DWELL_MS, marqueeTranslationRequest } from "./descriptionTranslation.ts";
 import type { LibraryMode } from "./libraryDiscovery.ts";
 import { documentIsRightToLeft } from "../i18n/direction.ts";
+import { MARQUEE_REST_MILLISECONDS } from "./homeEnrichment.ts";
 import { type MessageKey, translate } from "../i18n/translate.ts";
 import type { PersonalSource } from "./personalLists.ts";
 import { waveformIcon } from "../player/playerIcons.ts";
@@ -171,6 +172,7 @@ export class Skyline {
     private cancelDwell = (): void => undefined;
     private previewId: string | undefined;
     private pendingLogo: HTMLImageElement | undefined;
+    private cancelLogo: () => void = () => undefined;
     private selected = "home";
     private sharedScene = false;
     private scopes = new Map<VideoTab, string>();
@@ -518,7 +520,9 @@ export class Skyline {
     }
 
     private fillDetails(layer: HTMLElement, card: Card, continuing: boolean): void {
-        layer.querySelector(".skyline-meta-line")?.replaceWith(renderMetaLine(this.filled(card), continuing));
+        // A detail answer usually changes little: nodes that read the same stay, so the marquee is not laid out and painted again.
+        const meta = layer.querySelector(".skyline-meta-line"), fresh = renderMetaLine(this.filled(card), continuing);
+        if (meta !== null && !meta.isEqualNode(fresh)) meta.replaceWith(fresh);
         const details = this.details(card, continuing);
         const line = layer.querySelector(".skyline-detail-line");
         if (line !== null) {
@@ -527,10 +531,11 @@ export class Skyline {
                 text = el("span", "skyline-detail-text");
                 line.appendChild(text);
             }
-            text.textContent = details.line ?? "";
+            if (text.textContent !== (details.line ?? "")) text.textContent = details.line ?? "";
         }
-        const badges = layer.querySelector(".skyline-badges");
-        if (badges !== null) replaceNodes(badges as HTMLElement, (details.badges ?? marqueeBadges(card.overlay)).map(badge => el("span", "skyline-chip", badge)));
+        const badges = layer.querySelector<HTMLElement>(".skyline-badges");
+        const chips = details.badges ?? marqueeBadges(card.overlay);
+        if (badges !== null && Array.from(badges.children, chip => chip.textContent).join("\n") !== chips.join("\n")) replaceNodes(badges, chips.map(badge => el("span", "skyline-chip", badge)));
     }
 
     /** The card the marquee shows now, with its row. */
@@ -627,6 +632,7 @@ export class Skyline {
         // `.transaction { $0.animation = nil }`: the new text replaces the old in the same frame.
         for (const old of Array.from(this.marquee.querySelectorAll(".skyline-marquee-layer"))) old.remove();
         // The previous card's logo is not in its layer until decoded, so its download is stopped here.
+        this.cancelLogo();
         this.pendingLogo?.removeAttribute("src");
         this.pendingLogo = undefined;
         this.marquee.appendChild(layer);
@@ -635,7 +641,11 @@ export class Skyline {
         this.refreshTranslation(layer);
         // The text title shows first; the logo replaces it only once decoded and only while title art is on.
         const logo = this.titleArt() ? artworkUrl(card.logoUrl, this.baseUrl) : undefined;
-        if (logo !== undefined) {
+        // Tizen divergence (docs/parity-decisions.md): the logo loads once focus rests, as the detail read does, so a run
+        // of presses decodes one logo instead of one 880 px image per card on a CPU-raster TV.
+        if (logo !== undefined) this.cancelLogo = this.clock.schedule(() => {
+            this.cancelLogo = () => undefined;
+            if (!layer.isConnected) return;
             const image = el("img", "skyline-logo");
             image.alt = title.textContent ?? "";
             image.referrerPolicy = "no-referrer";
@@ -649,7 +659,7 @@ export class Skyline {
                 layer.classList.add("skyline-title-wrapped");
             });
             image.src = logo;
-        }
+        }, MARQUEE_REST_MILLISECONDS);
     }
 
     /**
@@ -906,6 +916,7 @@ export class Skyline {
     destroy(): void {
         this.hide();
         this.cancelTranslation();
+        this.cancelLogo();
         this.scroll.stop();
         this.container.removeEventListener("focusin", this.onFocus);
         this.container.removeEventListener("keydown", this.onKey, true);

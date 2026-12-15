@@ -1138,7 +1138,7 @@ svg.library-empty-icon { width: auto; }
 /* Marquee block: Apple TVMarqueeBlock and SiloTheme.Skyline (silo-apple 1a7ccee), bottom-anchored, 14px apart. */
 .silo-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* marqueeTitleSizeHome 84pt heavy (SiloTheme.swift:280, TVFocusMarquee.swift:1476) times --silo-sf-cap-scale, like the lines under it. */
-.skyline-title { margin: 0 0 14px; font-size: calc(84px * var(--silo-sf-cap-scale)); line-height: .98; font-weight: 800; color: #fff; text-shadow: 0 4px 10px rgba(0,0,0,.5); max-height: calc(166px * var(--silo-sf-cap-scale)); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.skyline-title { margin: 0 0 14px; font-size: calc(84px * var(--silo-sf-cap-scale)); line-height: .98; font-weight: 800; color: #fff; max-height: calc(166px * var(--silo-sf-cap-scale)); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .skyline-meta-line { display: flex; align-items: center; max-width: 780px; height: 27px; margin: 0 0 14px; white-space: nowrap; }
 /* Hero text sizes are Apple's points times --silo-sf-cap-scale. Letter-spacing is tuned per line so Inter's
    widths match the Apple TV capture (Spidey and His Amazing Friends, 1920x1080) within 2px; SF Pro's own size-specific
@@ -1296,19 +1296,21 @@ svg.library-empty-icon { width: auto; }
 .browse-row[data-detail-section="related"] .browse-card-title { margin-top: 16px; padding-right: 0; padding-left: 0; font-size: calc(24px * var(--silo-sf-cap-scale)); font-weight: 500; line-height: 29px; text-align: center; }
 .browse-row[data-detail-section="related"] .browse-card-subtitle { padding-right: 0; padding-left: 0; font-size: calc(20px * var(--silo-sf-cap-scale)); font-weight: 400; line-height: 24px; text-align: center; }
 :is(.browse, .player-next-deck) .browse-card:focus { transform: none; border-color: transparent; box-shadow: none; }
-/* The art keeps its own layer, so the focus lift rescales it on the compositor without a repaint. */
-:is(.browse, .player-next-deck) .browse-card .browse-art { will-change: transform; outline: 4px solid transparent; outline-offset: -2px; }
+/* Only the focused art gets its own layer, so the press rescales it on the compositor. A layer on every card (150 on Home)
+   cost a layer-tree update on each move. */
+:is(.browse, .player-next-deck) .browse-card .browse-art { outline: 4px solid transparent; outline-offset: -2px; }
+:is(.browse, .player-next-deck) .browse-card:focus .browse-art { will-change: transform; }
 :is(.browse, .player-next-deck) .browse-card:is(:focus, [aria-current="true"]) .browse-art { outline-color: rgba(255,255,255,.7); }
-/* CSS box-shadow blur is twice the SwiftUI Gaussian radius. */
-:is(.browse, .player-next-deck) .browse-card:focus .browse-art { --card-focus-scale: 1.05; transform: scale(var(--card-focus-scale)); box-shadow: 0 8px 36px rgba(0,0,0,.45); }
-/* Continue Watching and Up Next On Deck add EpisodeThumbCard's focused shadow on top of the shared lift. */
-.browse .home-section .skyline-continue:not(.skyline-explore):focus .browse-art,
-.player-next-deck.home-section .skyline-continue:not(.skyline-explore):focus .browse-art { box-shadow: 0 8px 36px rgba(0,0,0,.45), 0 10px 40px rgba(0,0,0,.5); }
+/* Tizen divergence (docs/parity-decisions.md): no focus shadow. Apple's black blur is invisible on the black page, and it grew
+   the focused art's paint bounds, so every move re-rastered two larger layers. */
+:is(.browse, .player-next-deck) .browse-card:focus .browse-art { --card-focus-scale: 1.05; transform: scale(var(--card-focus-scale)); }
 /* TVCardFocusStyle.swift:150-153: Select scales the lifted card by 0.97. Reduce Motion keeps it unscaled. */
 :is(.browse, .player-next-deck) .browse-card:focus[data-pressed] .browse-art { transform: scale(calc(var(--card-focus-scale) * .97)); }
 :is(.browse, .player-next-deck) .browse-card:is(:focus, [aria-current="true"]) .browse-card-title { color: #fff; }
 :is(.browse, .player-next-deck) .browse-card:is(:focus, [aria-current="true"]) .browse-card-subtitle { color: rgba(255,255,255,.92); }
-:is(.browse, .player-next-deck) .browse-card:is(:focus, [aria-current="true"]) :is(.browse-card-title, .browse-card-subtitle) { transform: translateY(max(0px, calc(var(--card-art-height) * .025 + 8px - var(--card-caption-gap)))); text-shadow: 0 0 8px rgba(255,255,255,.22), 0 0 3px rgba(255,255,255,.12); }
+:is(.browse, .player-next-deck) .browse-card:is(:focus, [aria-current="true"]) :is(.browse-card-title, .browse-card-subtitle) { transform: translateY(max(0px, calc(var(--card-art-height) * .025 + 8px - var(--card-caption-gap)))); }
+/* A resting transform lets focus change only its value, which needs no layout. The caption glow is dropped on Tizen. */
+:is(.browse, .player-next-deck) .browse-card :is(.browse-card-title, .browse-card-subtitle) { transform: translateY(0); }
 /* CastCardLabel sits inside the scaled SwiftUI button, including its captions. */
 .browse .details-person:focus { transform: scale(1.05); }
 .browse .details-person:focus .browse-art { transform: none; box-shadow: 0 6px 28px rgba(0,0,0,.35); }
@@ -1636,7 +1638,7 @@ svg.library-empty-icon { width: auto; }
 .calendar-shelf .browse-art { width: calc(260px * var(--calendar-scale, 1)); height: calc(390px * var(--calendar-scale, 1)); }
 .calendar-event .browse-card-title { padding: 0; margin: 16px 0 2px; line-height: 32.98px; min-height: 65.96px; white-space: normal; font-size: calc(28px * var(--silo-sf-cap-scale)); font-weight: 600; color: rgba(237,237,237,.85); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .calendar-event:focus { transform: none; box-shadow: none; }
-.calendar-event:focus .browse-art { transform: scale(1.05); box-shadow: 0 0 0 4px rgba(255,255,255,.7); }
+.calendar-event:focus .browse-art { transform: scale(1.05); }
 .calendar-event:focus .browse-card-title { color: #ededed; }
 .calendar-event .browse-card-subtitle { margin: 0; padding: 0; font-size: calc(22px * var(--silo-sf-cap-scale)); line-height: 25.91px; color: rgba(237,237,237,.6); }
 .calendar-shelf-empty .browse-section-title { color: rgba(237,237,237,.6); }

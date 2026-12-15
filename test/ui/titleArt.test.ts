@@ -101,11 +101,11 @@ test("a search card's loading frame keeps its text title, as Apple's catalog car
         const release = await holdDetail(tv);
         await tv.page.locator('[data-focus="search"]').click();
         await tv.page.fill("#browse-search", "Movie 0001"); await tv.remote(65376);
-        // Search's own hero preview may load this logo; the frame must not show it even once it has loaded.
-        const loaded = tv.page.waitForEvent("requestfinished", request => new URL(request.url()).pathname === LOGO);
         await tv.page.locator('.browse-grid [data-focus="movie:m0001"]').click();
         await tv.page.locator('[data-view="item:loading"]').waitFor();
-        await loaded;
+        // Search's detached marquee no longer fetches logos (they wait for a resting, shown marquee), so the logo is
+        // loaded here: the frame must not show it even once the page holds it decoded.
+        await tv.page.evaluate(async logo => { const image = new Image(); image.src = logo; await image.decode(); }, LOGO);
         await tv.jump(240);
         assert.equal(await tv.page.locator(".details-loading-title .details-logo").count(), 0);
         assert.equal(await tv.page.locator(".details-loading-title-text").textContent(), "Movie 0001");

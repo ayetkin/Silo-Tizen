@@ -1005,7 +1005,7 @@ journey("Explore all has only the shared lift on thumbnail rows, a half-weight o
     assert.deepEqual(await art.evaluate(node => { const style = getComputedStyle(node); return [style.borderTopWidth, style.borderTopColor]; }), ["1px", "rgba(255, 255, 255, 0.04)"]);
     await tile.focus();
     await tv.jump(200);
-    assert.equal(await art.evaluate(node => getComputedStyle(node).boxShadow), "rgba(0, 0, 0, 0.45) 0px 8px 36px 0px", "only TVCardOutlineButtonStyle's focused shadow");
+    assert.equal(await art.evaluate(node => getComputedStyle(node).boxShadow), "none", "Tizen drops the focused shadow (docs/parity-decisions.md)");
     const label = tile.locator(".skyline-explore-label");
     const fitted = (node: Element) => ({ size: parseFloat(getComputedStyle(node).fontSize), overflow: node.scrollWidth - node.clientWidth });
     const base = 24 * 0.9685;

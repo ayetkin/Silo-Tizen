@@ -237,7 +237,7 @@ page("collection group headers and cards match Apple's grid", async tv => {
     assert.deepEqual({ weight: header.weight, wrap: header.wrap, overflow: header.overflow, size: header.size, gap: header.gap }, { weight: "400", wrap: "nowrap", overflow: "ellipsis", size: "22px", gap: 20 });
     await card.focus();
     const ring = await card.locator(".browse-art").evaluate(node => ({ offset: getComputedStyle(node).outlineOffset, width: getComputedStyle(node).outlineWidth, shadow: getComputedStyle(node).boxShadow }));
-    assert.deepEqual(ring, { offset: "-2px", width: "4px", shadow: "rgba(0, 0, 0, 0.45) 0px 8px 36px 0px" });
+    assert.deepEqual(ring, { offset: "-2px", width: "4px", shadow: "none" });
     const glyph = await card.locator(".collection-stack").evaluate(node => ({ symbol: node.getAttribute("data-symbol"), color: getComputedStyle(node).color, fill: node.querySelector("svg")?.getAttribute("fill") }));
     assert.deepEqual(glyph, { symbol: "square.stack.fill", color: "rgba(255, 255, 255, 0.85)", fill: "currentColor" });
 });
