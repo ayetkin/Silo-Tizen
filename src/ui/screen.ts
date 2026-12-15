@@ -100,13 +100,9 @@ export class ScreenHost {
 
     show(screen: Screen, focus?: string): void {
         if (this.current !== undefined && this.current !== screen) this.current.dispose?.();
-        const changed = this.current?.name !== screen.name;
         const kept = this.current?.name === screen.name ? this.focusedKey() : undefined;
         this.current = screen;
         const section = el("section", "signin-screen");
-        if (changed) {
-            section.classList.add("signin-screen-enter");
-        }
         section.setAttribute("data-screen", screen.name);
         // A screen whose text is not on the catalog yet (the profile picker) keeps lang=en under a page whose lang is the shown
         // language, so assistive technology reads it by English rules. Mark a screen `translated` when its text moves, and drop this with the last one.

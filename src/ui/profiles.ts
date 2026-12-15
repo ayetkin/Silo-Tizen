@@ -106,7 +106,7 @@ export function mountProfiles(root: HTMLElement, options: ProfileOptions): Profi
         if (host === undefined) {
             root.classList.add("signin");
             root.classList.add("profiles-flow");
-            backdrop = new MarqueeBackdrop(clock);
+            backdrop = new MarqueeBackdrop();
             marqueeScene.showServer();
             marqueeScene.focus = "profiles";
             backdrop.setStage(marqueeScene.stage);

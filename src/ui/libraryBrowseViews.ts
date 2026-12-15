@@ -22,8 +22,6 @@ const LETTERS = ["All", "#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
 type LibraryRoute = Extract<Route, { kind: "library" }>;
 const railLetters = new WeakMap<LibraryRoute, { readonly node: HTMLElement; readonly items: FocusItem[] }>();
-/** The panel each Browse route last drew, so only opening or switching a panel fades it in. */
-const shownPanels = new WeakMap<LibraryRoute, "sort" | "filter" | undefined>();
 /** minimumScaleFactor (TVBrowseFilterUI.swift:284-285, :480-481 and :346-347). */
 const LABEL_MINIMUM_SCALE = 0.85;
 const FACET_SUMMARY_MINIMUM_SCALE = 0.8;
@@ -39,41 +37,6 @@ function fitText(node: HTMLElement, minimum: number): void {
         if (node.clientWidth === 0 || node.scrollWidth <= node.clientWidth) return;
         node.style.fontSize = `${parseFloat(getComputedStyle(node).fontSize) * Math.max(minimum, node.clientWidth / node.scrollWidth)}px`;
     });
-}
-
-/**
- * TVLibraryGridView.swift:114-121: the scrim and a closing Sort or Filter panel fade out with easeOut(0.18). Copies fade in a
- * layer beside the page, since each render replaces the page's children; the live panel closes at once, so focus moves now.
- */
-export function leavePanel(container: HTMLElement): void {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const live = Array.from(container.querySelectorAll<HTMLElement>(".browse-panel-scrim, .browse-sort-panel, .browse-filter-panel"));
-    if (live.length === 0) return;
-    const layer = el("div", "browse library-browse browse-panel-layer");
-    layer.setAttribute("aria-hidden", "true");
-    layer.inert = true;
-    const scrolled: [HTMLElement, number][] = [];
-    for (const node of live) {
-        const ghost = node.cloneNode(true) as HTMLElement;
-        const originals = [node, ...Array.from(node.querySelectorAll<HTMLElement>("*"))];
-        [ghost, ...Array.from(ghost.querySelectorAll<HTMLElement>("*"))].forEach((part, index) => {
-            const original = originals[index];
-            // Rows are styled by their focus keys and :focus; the copy keeps their look, focus fill included, without being found as a focus target.
-            if (original !== undefined && original.closest("[data-focus]") !== null) {
-                const look = getComputedStyle(original);
-                for (const name of ["font-size", "font-weight", "width", "height", "margin", "opacity", "flex", "min-width", "background-color", "color", "--icon-ink"]) part.style.setProperty(name, look.getPropertyValue(name));
-            }
-            if (original !== undefined && original.scrollTop > 0) scrolled.push([part, original.scrollTop]);
-            part.removeAttribute("id");
-            part.removeAttribute("data-focus");
-        });
-        ghost.classList.add("browse-panel-leaving");
-        layer.appendChild(ghost);
-    }
-    layer.lastElementChild?.addEventListener("animationend", () => layer.remove(), { once: true });
-    container.after(layer);
-    // cloneNode drops scroll offsets: a scrolled filter list fades from the rows on screen.
-    for (const [part, top] of scrolled) part.scrollTop = top;
 }
 
 const ICONS = {
@@ -287,12 +250,9 @@ export function browsePage(route: LibraryRoute, state: DiscoveryState, handlers:
     const alert = shuffleAlert(content, zones, handlers);
     if (alert !== undefined) return alert;
     const panel = state.panel;
-    const shownPanel = shownPanels.get(route);
-    shownPanels.set(route, panel?.kind);
     if (panel === undefined) return { content, zones, back: undefined };
-    // TVLibraryGridView.swift:121 animates on `openPanel` changing; a draft edit re-renders the same panel without a fade.
-    const entering = shownPanel !== panel.kind ? " browse-panel-enter" : "";
-    const scrim = el("div", `browse-panel-scrim${entering}`);
+    // Tizen divergence (docs/parity-decisions.md): the panel opens and closes at once, without TVLibraryGridView's 0.18 s fade.
+    const scrim = el("div", "browse-panel-scrim");
     if (panel.kind === "sort") {
         const items = sortKeysFor(route.library.type, handlers.ratingSources, filter.sort, filter).map(entry => {
             const current = entry.key === filter.sort;
@@ -304,7 +264,7 @@ export function browsePage(route: LibraryRoute, state: DiscoveryState, handlers:
             item.element.setAttribute("role", "menuitemradio");
             return item;
         });
-        const box = el("div", `browse-panel browse-sort-panel${entering}`);
+        const box = el("div", "browse-panel browse-sort-panel");
         box.setAttribute("role", "menu");
         // TVBrowseSortPanel: a long list scrolls as focus moves through it and a short one keeps its own height.
         const list = el("div", "browse-panel-list");
@@ -379,7 +339,7 @@ export function browsePage(route: LibraryRoute, state: DiscoveryState, handlers:
         }
     }
     const shownFacet = panel.facet === undefined ? undefined : facetTitle(panel.facet);
-    const box = el("div", `browse-panel browse-filter-panel${entering}`);
+    const box = el("div", "browse-panel browse-filter-panel");
     box.setAttribute("role", "menu");
     const list = el("div", "browse-panel-list");
     list.setAttribute("data-scroll-key", panel.facet ?? "filters");

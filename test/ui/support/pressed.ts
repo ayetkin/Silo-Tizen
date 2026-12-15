@@ -11,9 +11,9 @@ async function settleBeforePress(tv: Tv): Promise<void> {
     }, "pending replies settled before press check");
 }
 
-/** Reads the rendered look and samples real CSS transitions without advancing app timers. */
+/** Reads the rendered look and checks that focus and press snap with no CSS transition (Tizen draws no motion outside the player). */
 export async function assertSelectLook(tv: Tv, key: string, expected: {
-    focusScale: number; heldScale: number; opacity: number; focusMs: number; pressMs?: number; face?: string;
+    focusScale: number; heldScale: number; opacity: number; face?: string;
 }): Promise<void> {
     await settleBeforePress(tv);
     const control = tv.page.locator(`[data-focus="${key}"]`);
@@ -43,8 +43,7 @@ export async function assertSelectLook(tv: Tv, key: string, expected: {
     }, expected.face);
     assert.equal(focus.scale, expected.focusScale, "focused scale matches Apple");
     assert.equal(focus.opacity, "1");
-    if (expected.focusMs > 0) assert.ok(focus.durations.includes(expected.focusMs), `focus durations ${focus.durations} include ${expected.focusMs}ms`);
-    else assert.deepEqual(focus.durations, [], "reduced motion has no focus animation");
+    assert.deepEqual(focus.durations, [], "focus snaps with no animation");
 
     await tv.page.keyboard.down("Enter");
     assert.equal(await control.getAttribute("data-pressed"), "");
@@ -52,28 +51,13 @@ export async function assertSelectLook(tv: Tv, key: string, expected: {
     const held = await control.evaluate((node, face) => {
         const target = face === undefined ? node : node.querySelector(face);
         if (target === null) throw new Error("focus face missing");
-        const opacityAnimation = node.getAnimations().find(animation => animation instanceof CSSTransition && animation.transitionProperty === "opacity");
-        let midpoint: number | undefined;
-        if (opacityAnimation !== undefined) {
-            opacityAnimation.pause();
-            opacityAnimation.currentTime = Number(opacityAnimation.effect?.getTiming().duration) / 2;
-            midpoint = Number(getComputedStyle(node).opacity);
-            opacityAnimation.finish();
-        }
         const style = getComputedStyle(node);
         return { scale: new DOMMatrix(getComputedStyle(target).transform).a, opacity: Number(style.opacity),
-            pressMs: Number(opacityAnimation?.effect?.getTiming().duration ?? 0), midpoint,
-            easing: opacityAnimation?.effect?.getTiming().easing,
-            transformAnimating: target.getAnimations().some(animation => animation instanceof CSSTransition && animation.transitionProperty === "transform") };
+            animations: [...node.getAnimations(), ...target.getAnimations()].length };
     }, expected.face);
     assert.equal(held.scale, expected.heldScale, "held scale matches Apple immediately");
-    assert.equal(held.opacity, expected.opacity, "held opacity matches Apple");
-    assert.equal(held.pressMs, expected.pressMs ?? 0, "only the primary button animates its press");
-    assert.equal(held.transformAnimating, false, "press does not animate the focus scale");
-    if (expected.pressMs) {
-        assert.ok(Math.abs((held.midpoint ?? 0) - 0.9) < 0.001, `halfway opacity is ${held.midpoint}`);
-        assert.equal(held.easing, "ease-in-out");
-    }
+    assert.equal(held.opacity, expected.opacity, "held opacity holds at once");
+    assert.equal(held.animations, 0, "the press snaps with no animation");
     await tv.page.keyboard.up("Enter");
     assert.equal(await handle.getAttribute("data-test-activations"), "1", "release activates once");
     assert.equal(await handle.getAttribute("data-pressed"), null);

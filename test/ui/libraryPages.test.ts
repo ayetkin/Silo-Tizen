@@ -565,7 +565,7 @@ async function browseReady(tv: Tv): Promise<void> {
     await tv.page.locator(".catalog-grid .browse-card").first().waitFor();
 }
 
-page("Sort and Filter panels use the top-bar panel chrome and fade in and out", async tv => {
+page("Sort and Filter panels use the top-bar panel chrome and open and close at once", async tv => {
     await browseReady(tv);
     // A late answer redraws Browse and replaces the open panel's nodes, which then carry no fade.
     await tv.eventually(async () => tv.pendingReplies === 0, "Browse's answers delivered");
@@ -581,34 +581,24 @@ page("Sort and Filter panels use the top-bar panel chrome and fade in and out", 
         "border-top-width": "0px",
         "border-radius": "22px",
     });
-    // Declared timing, not running animations: a slow run can finish a 180 ms fade before it is read.
+    // No motion outside the player: the scrim and panel draw at once, with no entrance fade.
     const fades = await tv.page.evaluate(() => [".browse .browse-panel-scrim", ".browse .browse-sort-panel"].map(selector => {
         const node = document.querySelector(selector);
-        return node === null ? undefined : [getComputedStyle(node).animationDuration, getComputedStyle(node).animationTimingFunction];
+        return node === null ? undefined : [getComputedStyle(node).animationName, node.getAnimations().length];
     }));
-    assert.deepEqual(fades, [["0.18s", "ease-out"], ["0.18s", "ease-out"]]);
-    const focused = { "background-color": "rgb(237, 237, 237)", color: "rgb(0, 0, 0)" };
-    // The row's fill eases in over 120 ms.
-    await tv.eventually(async () => JSON.stringify(await style(tv, '[data-focus="sort:title"]', "background-color", "color")) === JSON.stringify(focused), "the focused Sort row is white");
-    // The leaving copy removes itself when its 180 ms fade ends, on real time; a slow run can read it after it has gone.
-    // Hold the page's animations while it is read, then let the fade finish.
-    const cdp = await tv.page.context().newCDPSession(tv.page);
-    await cdp.send("Animation.enable");
-    await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 });
+    assert.deepEqual(fades, [["none", 0], ["none", 0]]);
+    // The focused row is white at once.
+    assert.deepEqual(await style(tv, '[data-focus="sort:title"]', "background-color", "color", "transition-duration"), { "background-color": "rgb(237, 237, 237)", color: "rgb(0, 0, 0)", "transition-duration": "0s" });
     await tv.remote(10009);
-    const leaving = await tv.page.evaluate(() => [...document.querySelectorAll(".browse-panel-leaving")].map(node => [node.classList.contains("browse-panel-scrim") || node.classList.contains("browse-sort-panel"), getComputedStyle(node).animationDuration, node.querySelector("[data-focus]") === null]));
-    assert.deepEqual(leaving, [[true, "0.18s", true], [true, "0.18s", true]]);
-    // The fading copy keeps the focused row's white fill and dark text rather than dropping them at once.
-    const ghostRow = await style(tv, ".browse-panel-leaving .browse-panel-row", "background-color", "color");
-    assert.deepEqual(ghostRow, focused);
-    await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
-    await tv.page.locator(".browse-panel-leaving").first().waitFor({ state: "detached" });
+    // Back removes the panel and scrim at once and leaves no fading copy behind.
+    const left = await tv.page.evaluate(() => document.querySelectorAll(".browse-panel-leaving, .browse .browse-panel-scrim, .browse .browse-sort-panel").length);
+    assert.equal(left, 0);
     assert.equal(await tv.focused(), "sort");
 });
 
 page("Sort keeps Apple's text: monospaced eyebrow, capped rows and a quiet direction on the focused row", async tv => {
     await browseReady(tv);
-    assert.deepEqual(await style(tv, '[data-focus="sort"]', "font-size", "transition-property", "transition-duration"), { "font-size": capped(24), "transition-property": "transform, background-color, color", "transition-duration": "0.12s, 0.12s, 0.12s" });
+    assert.deepEqual(await style(tv, '[data-focus="sort"]', "font-size", "transition-property", "transition-duration"), { "font-size": capped(24), "transition-property": "all", "transition-duration": "0s" });
     await tv.page.locator('[data-focus="sort"]').focus();
     await tv.page.keyboard.press("Enter");
     await tv.page.locator('[data-focus="sort:title"]').waitFor();
@@ -616,7 +606,7 @@ page("Sort keeps Apple's text: monospaced eyebrow, capped rows and a quiet direc
     const eyebrow = await style(tv, ".browse-sort-panel .browse-panel-eyebrow", "font-family", "font-size");
     assert.match(eyebrow["font-family"] ?? "", /monospace/);
     assert.equal(eyebrow["font-size"], "18px");
-    assert.deepEqual(await style(tv, '[data-focus="sort:title"]', "font-size", "transition-property"), { "font-size": capped(26), "transition-property": "background-color, color" });
+    assert.deepEqual(await style(tv, '[data-focus="sort:title"]', "font-size", "transition-duration"), { "font-size": capped(26), "transition-duration": "0s" });
     assert.equal((await style(tv, '[data-focus="sort:title"] .browse-panel-detail', "color"))["color"], "rgba(237, 237, 237, 0.6)");
     assert.deepEqual(await style(tv, '[data-focus="sort:title"] .browse-panel-detail + .browse-icon', "width", "opacity"), { width: "26px", opacity: "1" });
 });
@@ -739,9 +729,9 @@ page("the open letter rail keeps unfocused letters dim, spaces its chips and scr
     }, "the rail scrolls to the focused letter");
 });
 
-page("rail letters animate focus, growth and a held Select's 0.96 press", async tv => {
+page("rail letters change focus, growth and a held Select's 0.96 press at once", async tv => {
     await browseReady(tv);
-    assert.deepEqual(await style(tv, '[data-focus="letter:Z"]', "transition-property"), { "transition-property": "background-color, color, transform, width, height, font-size, line-height" });
+    assert.deepEqual(await style(tv, '[data-focus="letter:Z"]', "transition-duration"), { "transition-duration": "0s" });
     await tv.page.locator('[data-focus="letter:M"]').focus();
     await tv.page.keyboard.down("Enter");
     const letter = tv.page.locator('[data-focus="letter:M"]');
@@ -767,21 +757,16 @@ page("re-entering the rail at a late letter scrolls it into view once the chips 
     assert.ok(box !== null && box.y >= 0 && box.y + box.height <= 1020, JSON.stringify(box));
 });
 
-page("a closing Filter panel fades from what was on screen", async tv => {
+page("a closing Filter panel leaves at once with no fading copy", async tv => {
     await browseReady(tv);
     await tv.page.locator('[data-focus="filter"]').focus();
     await tv.page.keyboard.press("Enter");
     await tv.page.locator('[data-focus="facet:genre"]').waitFor();
     await tv.page.locator('[data-focus="done"]').focus();
     await tv.eventually(async () => await tv.page.locator(".browse .browse-panel-list").evaluate(node => node.scrollTop > 0), "the list scrolls to Done");
-    const live = await tv.page.evaluate(() => ({ top: document.querySelector(".browse .browse-panel-list")!.scrollTop, facet: getComputedStyle(document.querySelector('.browse [data-focus="facet:genre"]')!).fontSize }));
     await tv.page.keyboard.press("Enter");
-    const ghost = await tv.page.evaluate(() => {
-        const list = document.querySelector(".browse-panel-layer .browse-panel-list");
-        const facet = list?.querySelector(".browse-panel-row");
-        return { top: list?.scrollTop, facet: facet === null || facet === undefined ? undefined : getComputedStyle(facet).fontSize };
-    });
-    assert.deepEqual(ghost, live);
+    const left = await tv.page.evaluate(() => document.querySelectorAll(".browse-panel-leaving, .browse-panel-layer .browse-panel-list, .browse .browse-filter-panel").length);
+    assert.equal(left, 0);
 });
 
 page("editing an open Filter panel does not replay its entrance fade", async tv => {
@@ -835,14 +820,14 @@ page("Browse sits in Apple's overflowing column and slides left as the letter ra
     assert.deepEqual(await layout(), { controls: 55, first: [55, 315], sixth: [1555, 1815], rail: [1895, 1913] });
 });
 
-page("the Browse column slides with the rail's easeOut(0.18)", async tv => {
-    // TVAlphabetRail.swift:67-71: the rail's width animates, and the centred HStack moves the column with it.
+page("the Browse column moves with the opening rail at once", async tv => {
+    // TVAlphabetRail.swift:67-71 animates the rail's width; Tizen draws no motion, so the column takes its end position at once.
     await browseReady(tv);
-    const timing = await tv.page.evaluate(() => [".browse-controls", ".catalog-grid"].map(selector => {
-        const style = getComputedStyle(document.querySelector(selector)!);
-        return [style.transitionProperty, style.transitionDuration, style.transitionTimingFunction];
-    }));
-    assert.deepEqual(timing, [["translate", "0.18s", "ease-out"], ["translate", "0.18s", "ease-out"]]);
+    const timing = await tv.page.evaluate(() => [".browse-controls", ".catalog-grid"].map(selector => getComputedStyle(document.querySelector(selector)!).transitionDuration));
+    assert.deepEqual(timing, ["0s", "0s"]);
+    await tv.page.locator('[data-focus="letter:A"]').focus();
+    await afterPaint(tv);
+    assert.equal(await tv.page.evaluate(() => document.querySelector(".browse-controls")!.getBoundingClientRect().left), 16);
 });
 
 page("open rail letters draw in the packaged monospaced face", async tv => {

@@ -17,8 +17,7 @@ test("the shipped policy renders sign-in grain and confines objects to the app o
     const bundle = await build({
         stdin: { contents: `
             import { MarqueeBackdrop } from './src/ui/marqueeBackdrop.ts';
-            import { systemClock } from './src/api/clock.ts';
-            document.body.append(new MarqueeBackdrop(systemClock).element);
+            document.body.append(new MarqueeBackdrop().element);
         `, resolveDir: process.cwd() },
         bundle: true, write: false, format: "iife", platform: "browser", target: "chrome108",
     });

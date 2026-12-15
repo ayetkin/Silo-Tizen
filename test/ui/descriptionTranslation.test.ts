@@ -85,7 +85,7 @@ test("Details offers Translate Description and shows the translating and transla
         const panel = tv.page.getByRole("dialog", { name: "More", exact: true });
         await panel.locator('[data-focus="translate-description"]').click();
         assert.equal(await tv.page.locator(".description-translation-status").textContent(), "Translating…");
-        // DescriptionTranslationStatusLabel: the translate symbol 6 before the text, 21 medium, pulsing while translating.
+        // DescriptionTranslationStatusLabel: the translate symbol 6 before the text, 21 medium. Apple pulses it while translating; Tizen holds it still (docs/parity-decisions.md, No motion).
         const status = await readLive(tv, () => {
             const node = document.querySelector(".description-translation-status");
             if (node === null || !node.isConnected) return null;
@@ -93,7 +93,7 @@ test("Details offers Translate Description and shows the translating and transla
             const icon = node.querySelector("svg");
             return { gap: style.columnGap, size: style.fontSize, weight: style.fontWeight, icon: icon !== null && node.firstElementChild === icon, pulse: icon === null ? "" : getComputedStyle(icon).animationName };
         }, null, value => value.size !== "", "the live translation status");
-        assert.deepEqual(status, { gap: "6px", size: `${Math.round(21 * 0.9685 * 1e4) / 1e4}px`, weight: "500", icon: true, pulse: "details-symbol-pulse" });
+        assert.deepEqual(status, { gap: "6px", size: `${Math.round(21 * 0.9685 * 1e4) / 1e4}px`, weight: "500", icon: true, pulse: "none" });
         assert.equal(await tv.page.getByRole("dialog", { name: "More", exact: true }).count(), 0, "the menu closes so the synopsis status is visible");
         await tv.eventually(() => Promise.resolve(translation.posts().length === 1), "description translation");
         const post = translation.posts()[0];
@@ -105,7 +105,7 @@ test("Details offers Translate Description and shows the translating and transla
         await tv.remote(10009);
         await tv.jump(1000);
         await tv.page.getByText("Translated by AI", { exact: true }).waitFor();
-        assert.equal(await tv.page.locator(".description-translation-status svg").evaluate(icon => getComputedStyle(icon).animationName), "none", "the symbol stops pulsing once translated");
+        assert.equal(await tv.page.locator(".description-translation-status svg").evaluate(icon => getComputedStyle(icon).animationName), "none", "the translated symbol stays still");
         assert.match(await tv.page.locator(".details-editorial .browse-overview").textContent() ?? "", /Translated overview/);
         await tv.remote(10009);
         await tv.page.route("**/api/v2/**", route => route.abort("connectionrefused"));

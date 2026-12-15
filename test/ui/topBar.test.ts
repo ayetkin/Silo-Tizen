@@ -78,7 +78,7 @@ class ProfileDestinationsCatalog extends FakeRequests {
     }
 }
 
-for (const root of ["home", "movies"] as const) for (const destination of ["History", "Requests"] as const) test(`${destination} Back restores the selected ${root} tab and its hero`, async () => {
+for (const root of ["home", "movies"] as const) for (const destination of ["History", "Requests"] as const) test(`${destination} Back restores the selected ${root} tab and its marquee`, async () => {
     const tv = await openTv(browser, { app: "browse" });
     try {
         await start(tv, null, new ProfileDestinationsCatalog());
@@ -87,10 +87,11 @@ for (const root of ["home", "movies"] as const) for (const destination of ["Hist
         await page.locator('.browse-card').first().waitFor();
         await page.locator('.browse-card').first().focus();
         await tv.jump(500);
-        await page.locator('.skyline-marquee-art:not(.skyline-outgoing) .skyline-backdrop').evaluate(async image => { await (image as HTMLImageElement).decode(); });
-        const hero = () => tv.page.locator('.skyline-marquee').evaluate(node => ({ title: node.querySelector('.skyline-marquee-layer .skyline-title')?.textContent, image: node.querySelector('.skyline-marquee-art:not(.skyline-outgoing) img')?.getAttribute('src') }));
+        // Tizen divergence (docs/parity-decisions.md "Black browse background"): the fixture's backdrop artwork draws nothing.
+        const hero = () => tv.page.locator('.skyline-marquee').evaluate(node => ({ title: node.querySelector('.skyline-marquee-layer .skyline-title')?.textContent, images: node.querySelectorAll('img').length }));
         const expected = await hero();
-        assert.ok(expected.image?.includes("/art/"), "origin has loaded backdrop artwork");
+        assert.ok(expected.title, "origin shows its marquee title");
+        assert.equal(expected.images, 0, "origin draws no backdrop");
         await tv.page.locator('[data-focus="profiles"]').click();
         await tv.page.getByRole("menuitem", { name: destination, exact: true }).click();
         await tv.page.locator(destination === "History" ? '.browse[data-view="personal:history"] .browse-card' : '.requests-hub .browse-card').first().waitFor();
@@ -105,8 +106,7 @@ for (const root of ["home", "movies"] as const) for (const destination of ["Hist
         assert.equal(await tv.page.locator('[data-focus="profiles"]').getAttribute("aria-expanded"), "false");
         await tv.jump(1000);
         assert.equal(await tv.focused(), root);
-        assert.deepEqual(await hero(), expected, "Back restores the originating page's title and backdrop");
-        await page.locator('.skyline-marquee-art:not(.skyline-outgoing) .skyline-backdrop').evaluate(async image => { await (image as HTMLImageElement).decode(); });
+        assert.deepEqual(await hero(), expected, "Back restores the originating page's title");
         await tv.page.locator('[data-focus="profiles"]').click();
         await tv.remote(10009);
         assert.equal(await tv.focused(), "profiles", "Back from the menu itself still restores the avatar");
@@ -355,8 +355,8 @@ test("For You shares Home shelves and its rows end at their last card", async ()
         await tv.page.locator('.browse[data-view="for_you"] .browse-card').first().waitFor();
         assert.deepEqual(await tv.page.locator(".browse > .skyline-content .browse-section-title").allTextContents(), ["For You", "Popular", "A new shelf"]);
         assert.equal(await tv.page.locator('.browse').evaluate(node => node.classList.contains("skyline-home")), true);
-        assert.equal(await tv.page.locator(".browse > .skyline-marquee .skyline-marquee-art:not(.skyline-outgoing) .skyline-backdrop").count(), 1, "the fixture supplies backdrop artwork");
-        assert.equal(await tv.page.locator(".browse > .skyline-marquee .skyline-marquee-art:not(.skyline-outgoing) .skyline-hero-backdrop").count(), 1, "For You uses Home's calibrated artwork and tint owner");
+        // Tizen divergence (docs/parity-decisions.md "Black browse background"): backdrop artwork in the fixture draws nothing.
+        assert.equal(await tv.page.locator(".browse > .skyline-marquee :is(.skyline-backdrop, .skyline-hero-backdrop)").count(), 0, "For You draws no focus-driven backdrop");
         assert.equal(await tv.page.locator(".browse > .skyline-content .skyline-explore").count(), 0, "RecommendationsView passes no onExploreAll");
         assert.equal(await tv.focused(), "movie:m0001");
         await homeDetailsRead(tv);
@@ -491,7 +491,7 @@ test("the profile menu is 460 wide at the right safe area", async () => {
     } finally { await tv.page.context().close(); }
 });
 
-test("a held Select dims a For You row to 0.75 over 0.12 s until release", async () => {
+test("a held Select dims a For You row to 0.75 at once until release", async () => {
     const tv = await openTv(browser, { app: "browse" });
     try {
         await start(tv);
@@ -499,16 +499,14 @@ test("a held Select dims a For You row to 0.75 over 0.12 s until release", async
         await tv.remote(40);
         assert.equal(await tv.focused(), "watchlist");
         const row = tv.page.locator('.skyline-selector [data-focus="watchlist"]');
-        assert.equal(await row.evaluate(node => getComputedStyle(node).transition.includes("opacity 0.12s ease-out")), true);
+        assert.equal(await row.evaluate(node => getComputedStyle(node).transitionDuration), "0s");
         // A synthetic Enter reaches the press owner without the browser's default click.
         await tv.page.evaluate(() => document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
         assert.equal(await row.getAttribute("data-pressed"), "");
+        assert.equal(await row.evaluate(node => getComputedStyle(node).opacity), "0.75", "the dim holds at once");
         await tv.page.evaluate(() => document.activeElement?.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true })));
         assert.equal(await row.getAttribute("data-pressed"), null);
-        await row.evaluate(node => node.setAttribute("data-pressed", ""));
-        await tv.page.emulateMedia({ reducedMotion: "reduce" });
-        assert.equal(await row.evaluate(node => getComputedStyle(node).opacity), "0.75");
-        await row.evaluate(node => node.removeAttribute("data-pressed"));
+        assert.equal(await row.evaluate(node => getComputedStyle(node).opacity), "1", "release restores the row at once");
         const view = await tv.page.locator(".browse").getAttribute("data-view");
         // A press made while the row is disabled stays inert, even when the row enables before release.
         await row.evaluate(node => node.setAttribute("aria-disabled", "true"));
@@ -798,7 +796,7 @@ test("fifty libraries: the Movies menu shows six rows at a time as Apple does, s
     } finally { await tv.page.context().close(); }
 });
 
-test("a scrolled library list fades out on the rows that were on screen", async () => {
+test("a scrolled library list closes at once with no leaving copy", async () => {
     const tv = await openTv(browser, { app: "browse" });
     try {
         const catalog = new RecommendationsCatalog();
@@ -814,8 +812,8 @@ test("a scrolled library list fades out on the rows that were on screen", async 
         const open = await tv.page.locator(".skyline-selector:not(.skyline-flyout) .skyline-menu-list").evaluate(node => node.scrollTop);
         assert.ok(open > 0, "the list scrolled");
         await tv.remote(27);
-        const leaving = await tv.page.locator(".skyline-selector-leaving:not(.skyline-flyout-leaving) .skyline-menu-list").evaluate(node => node.scrollTop);
-        assert.equal(leaving, open);
+        assert.equal(await tv.page.locator(".skyline-selector:not(.skyline-flyout)").isVisible(), false, "the panel closes at once");
+        assert.equal(await tv.page.locator(".skyline-leaving, .skyline-selector-leaving").count(), 0, "no fading copy stays behind");
     } finally { await tv.page.context().close(); }
 });
 
@@ -918,25 +916,9 @@ test("For You failure has an explicit retry that waits for loaded shelves", asyn
 });
 
 // Issue #400: the bar, avatar and panels against silo-apple 7e478b2 tvOS (TVTopMenuBar.swift, TVMainTabView.swift).
-const SPRING_EASING = "cubic-bezier(0.3, 0.25, 0.2, 1.02)";
-
-interface LeavingCopy { kind: string | undefined; motion: string[]; focusable: number; inert: boolean | undefined; hidden: string | null | undefined }
-/** The fading copies live for 200 ms of real time, so record each one as it is inserted rather than racing the timer. */
-async function recordLeaving(tv: Tv): Promise<() => Promise<LeavingCopy[]>> {
-    await tv.page.evaluate(() => {
-        const holder = document.querySelector(".skyline-leaving");
-        if (holder === null) throw new Error("Missing leaving holder");
-        const records: LeavingCopy[] = [];
-        (window as unknown as { leavingCopies: LeavingCopy[] }).leavingCopies = records;
-        new MutationObserver(changes => {
-            for (const change of changes) for (const node of Array.from(change.addedNodes)) {
-                if (!(node instanceof HTMLElement)) continue;
-                const style = getComputedStyle(node);
-                records.push({ kind: node.classList[0], motion: [style.animationName, style.animationDuration, style.animationTimingFunction], focusable: node.querySelectorAll("[data-focus], [id]").length, inert: node.closest<HTMLElement>(".skyline-leaving")?.inert, hidden: node.closest(".skyline-leaving")?.getAttribute("aria-hidden") });
-            }
-        }).observe(holder, { childList: true });
-    });
-    return () => tv.page.evaluate(() => (window as unknown as { leavingCopies: LeavingCopy[] }).leavingCopies.splice(0));
+/** Tizen divergence (docs/parity-decisions.md "No motion"): panels close at once and leave no fading copy. */
+async function noLeavingCopies(tv: Tv): Promise<number> {
+    return tv.page.locator(".skyline-leaving, .skyline-panel-leaving, .skyline-selector-leaving, .skyline-dropdown-scrim-leaving").count();
 }
 
 test("on Home, Back from Search, a tab or the avatar returns to the Home tab before the exit prompt", async () => {
@@ -959,7 +941,7 @@ test("on Home, Back from Search, a tab or the avatar returns to the Home tab bef
     } finally { await tv.page.context().close(); }
 });
 
-test("tabs use Apple's white label colours, cap-scaled size, 318 px capsule cap and spring", async () => {
+test("tabs use Apple's white label colours, cap-scaled size and 318 px capsule cap, and change at once", async () => {
     const tv = await openTv(browser, { app: "browse" });
     try {
         await start(tv);
@@ -968,16 +950,16 @@ test("tabs use Apple's white label colours, cap-scaled size, 318 px capsule cap 
             return { color: computed.color, size: computed.fontSize, tracking: computed.letterSpacing, maxWidth: computed.maxWidth, property: computed.transitionProperty, duration: computed.transitionDuration, easing: computed.transitionTimingFunction };
         });
         const movies = await style("movies");
-        assert.deepEqual(movies, { color: "rgba(255, 255, 255, 0.62)", size: "25.181px", tracking: "normal", maxWidth: "318px", property: "background-color, border-color, color", duration: "0.32s, 0.32s, 0.32s", easing: [SPRING_EASING, SPRING_EASING, SPRING_EASING].join(", ") });
+        assert.deepEqual(movies, { color: "rgba(255, 255, 255, 0.62)", size: "25.181px", tracking: "normal", maxWidth: "318px", property: "all", duration: "0s", easing: "ease" });
         assert.equal((await style("home")).color, "rgb(255, 255, 255)", "the selected tab is white");
         assert.equal((await style("search")).color, "rgba(255, 255, 255, 0.62)", "the resting magnifier is white at 62%");
-        assert.deepEqual(await tv.page.locator(".browse-nav").evaluate(node => [getComputedStyle(node).transitionDuration, getComputedStyle(node).transitionTimingFunction]), ["0.2s", "ease-in-out"]);
+        assert.equal(await tv.page.locator(".browse-nav").evaluate(node => getComputedStyle(node).transitionDuration), "0s");
         await tv.page.locator('[data-focus="movies"]').press("Enter");
         await tv.page.locator('.browse[data-view="library:12"]').waitFor();
-        const home = await style("home");
-        assert.deepEqual([home.duration, home.easing], ["0.18s", "ease-in-out"], "losing selection without focus eases over 0.18 s");
+        assert.deepEqual(await style("home"), { ...movies, color: "rgba(255, 255, 255, 0.62)" }, "losing selection changes at once");
+        assert.equal(await tv.page.locator("[data-selection-motion]").count(), 0);
         await tv.page.locator('[data-focus="home"]').focus();
-        assert.equal((await style("home")).duration, "0.32s, 0.32s, 0.32s", "a focus change springs again");
+        assert.equal((await style("home")).duration, "0s", "a focus change has no transition");
     } finally { await tv.page.context().close(); }
 });
 
@@ -1022,52 +1004,42 @@ test("a nameless avatar draws the person glyph at Apple's 0.36 size in secondary
     } finally { await tv.page.context().close(); }
 });
 
-for (const reduced of [false, true]) test(`top-bar panels use Apple's panel chrome and ${reduced ? "snap under Reduce Motion" : "grow from and shrink toward their anchor"}`, async () => {
+for (const reduced of [false, true]) test(`top-bar panels use Apple's panel chrome and open and close at once (${reduced ? "reduce" : "no-preference"})`, async () => {
     const tv = await openTv(browser, { app: "browse" });
     try {
         if (reduced) await tv.page.emulateMedia({ reducedMotion: "reduce" });
         await start(tv);
-        const leavingCopies = await recordLeaving(tv);
         for (const anchor of ["movies", "profiles"]) {
             await tv.page.locator(`[data-focus="${anchor}"]`).focus();
             await tv.jump(250);
-            const chrome = await tv.page.evaluate(key => {
+            const chrome = await tv.page.evaluate(() => {
                 const panel = document.querySelector<HTMLElement>(".skyline-selector:not(.skyline-flyout)");
                 const flyout = document.querySelector<HTMLElement>(".skyline-flyout");
-                const tab = document.querySelector<HTMLElement>(`[data-focus="${key}"]`);
-                if (panel === null || flyout === null || tab === null) throw new Error("Missing panel");
+                if (panel === null || flyout === null) throw new Error("Missing panel");
                 const style = getComputedStyle(panel);
                 const hairline = getComputedStyle(panel, "::before");
-                const rect = tab.getBoundingClientRect();
                 return {
                     background: style.backgroundImage, shadow: style.boxShadow, material: style.backdropFilter,
                     hairline: hairline.backgroundImage, hairlineWidth: hairline.paddingTop,
                     motion: [style.animationName, style.animationDuration, style.animationTimingFunction],
                     flyout: [getComputedStyle(flyout).animationName, getComputedStyle(flyout).animationDuration, getComputedStyle(flyout).animationTimingFunction],
-                    origin: style.transformOrigin.split(" ").map(parseFloat), expected: [rect.left + rect.width / 2 - panel.offsetLeft, 0],
                 };
-            }, anchor);
+            });
             assert.equal(chrome.background, "linear-gradient(rgba(35, 37, 44, 0.92), rgba(20, 21, 25, 0.95))");
             assert.equal(chrome.shadow, "rgba(0, 0, 0, 0.35) 0px 4px 16px 0px, rgba(0, 0, 0, 0.55) 0px 24px 80px 0px");
             assert.equal(chrome.material, "blur(30px)");
             assert.equal(chrome.hairline, "linear-gradient(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.05))");
             assert.equal(chrome.hairlineWidth, "1px");
-            assert.deepEqual(chrome.motion, reduced ? ["none", "0s", "ease"] : ["skyline-panel", "0.12s", "ease-out"]);
-            if (!reduced) assert.deepEqual(chrome.flyout, ["skyline-appear", "0.16s", "ease-in-out"]);
-            assert.ok(Math.abs((chrome.origin[0] ?? Number.NaN) - (chrome.expected[0] ?? 0)) < 0.01 && chrome.origin[1] === 0, `${anchor}: the panel scales from under its anchor, ${chrome.origin.join(" ")}`);
+            assert.deepEqual(chrome.motion, ["none", "0s", "ease"]);
+            assert.deepEqual(chrome.flyout, ["none", "0s", "ease"]);
             await tv.remote(10009);
             assert.equal(await tv.page.locator(".skyline-selector:not(.skyline-flyout)").isVisible(), false, "the live panel closes at once");
-            const leaving = await leavingCopies();
-            if (reduced) assert.deepEqual(leaving, [], "Reduce Motion leaves no fading copy");
-            else {
-                assert.deepEqual(leaving, [{ kind: "skyline-selector-leaving", motion: ["skyline-panel-leave", "0.12s", "ease-out"], focusable: 0, inert: true, hidden: "true" }]);
-                await tv.page.waitForFunction(() => document.querySelector(".skyline-leaving")?.childElementCount === 0);
-            }
+            assert.equal(await noLeavingCopies(tv), 0, "no fading copy stays behind");
         }
     } finally { await tv.page.context().close(); }
 });
 
-test("the top bar's sign-out confirmation fades in and out over Apple's easeOut(0.2)", async () => {
+test("the top bar's sign-out confirmation opens and closes at once", async () => {
     const tv = await openTv(browser, { app: "browse" });
     try {
         await start(tv, null, new RecommendationsCatalog(), true);
@@ -1078,14 +1050,11 @@ test("the top bar's sign-out confirmation fades in and out over Apple's easeOut(
             const node = document.querySelector<HTMLElement>(selector);
             return node === null ? null : [getComputedStyle(node).animationName, getComputedStyle(node).animationDuration, getComputedStyle(node).animationTimingFunction];
         }, selector);
-        assert.deepEqual(await motion(".skyline-selector[data-confirmation]"), ["skyline-appear", "0.2s", "ease-out"]);
-        assert.deepEqual(await motion(".skyline-dropdown-scrim[data-confirmation]"), ["skyline-appear", "0.2s", "ease-out"]);
-        const leavingCopies = await recordLeaving(tv);
+        assert.deepEqual(await motion(".skyline-selector[data-confirmation]"), ["none", "0s", "ease"]);
+        assert.deepEqual(await motion(".skyline-dropdown-scrim[data-confirmation]"), ["none", "0s", "ease"]);
         await tv.remote(10009);
         assert.equal(await tv.page.getByRole("alertdialog").count(), 0);
-        // Both copies sit at z-index 6, so the backdrop has to come first to paint under its dialog.
-        const fade = { motion: ["skyline-leave", "0.2s", "ease-out"], focusable: 0, inert: true, hidden: "true" };
-        assert.deepEqual(await leavingCopies(), [{ kind: "skyline-dropdown-scrim-leaving", ...fade }, { kind: "skyline-selector-leaving", ...fade }]);
+        assert.equal(await noLeavingCopies(tv), 0, "the dialog and its scrim leave no fading copy");
         assert.equal(await tv.page.evaluate(() => window.browseHarness.signOutCalls), 0);
     } finally { await tv.page.context().close(); }
 });

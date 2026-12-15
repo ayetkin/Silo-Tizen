@@ -33,5 +33,4 @@ body {
     border: 1px solid var(--silo-hairline);
     border-radius: 18px;
     background: var(--silo-elevated);
-    animation: silo-page-enter var(--silo-page) ease-out;
 }

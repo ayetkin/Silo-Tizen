@@ -37,54 +37,6 @@ function settingsRevealBottom(element: HTMLElement, rowBottom: number): number {
     return bottom;
 }
 
-/** CSS cubic-bezier(x1, y1, x2, y2) as an easing of progress, solved for x by Newton steps then bisection. */
-export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (t: number) => number {
-    const at = (a: number, b: number, t: number): number => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
-    const slope = (a: number, b: number, t: number): number => 3 * a * (1 - t) ** 2 + 6 * (b - a) * t * (1 - t) + 3 * (1 - b) * t * t;
-    return (x: number): number => {
-        if (x <= 0 || x >= 1) return Math.min(1, Math.max(0, x));
-        let t = x;
-        for (let step = 0; step < 8; step++) {
-            const error = at(x1, x2, t) - x, d = slope(x1, x2, t);
-            if (Math.abs(error) < 1e-6) return at(y1, y2, t);
-            if (Math.abs(d) < 1e-6) break;
-            t -= error / d;
-        }
-        let low = 0, high = 1;
-        t = x;
-        while (high - low > 1e-6) {
-            if (at(x1, x2, t) < x) low = t; else high = t;
-            t = (low + high) / 2;
-        }
-        return at(y1, y2, t);
-    };
-}
-
-const easeOutCubic = (progress: number): number => 1 - Math.pow(1 - progress, 3);
-
-/**
- * Fired, without bubbling, on a node when an animated move starts: SwiftUI's onScrollPhaseChange leaving .idle,
- * which the Home marquee holds its backdrop on.
- */
-export const SCROLL_START_EVENT = "skyline-scroll-start";
-/** TVDetailFocusScroll.scrollAnimation: easeInOut(duration: 0.45), SwiftUI's (0.42, 0, 0.58, 1). */
-const MOVIE_HERO_SCROLL = { duration: 450, ease: cubicBezier(0.42, 0, 0.58, 1) };
-/** TVSeriesDetailView animatePage: 0.55 s on UICubicTimingParameters (0.4, 0) (0.2, 1). */
-const SERIES_HERO_SCROLL = { duration: 550, ease: cubicBezier(0.4, 0, 0.2, 1) };
-
-/** One animated scroll: where it started, where it goes, and its curve. */
-export interface Motion {
-    readonly fromLeft: number;
-    readonly fromTop: number;
-    readonly left: number;
-    readonly top: number;
-    readonly start: number;
-    readonly duration: number;
-    readonly ease: (progress: number) => number;
-    /** Whether focus moved up, for a reveal that chose its anchor by that direction. */
-    readonly up?: boolean;
-}
-
 export class SkylineScroll {
     private static readonly episodePadding = new WeakMap<HTMLElement, { readonly prop: "paddingLeft" | "paddingRight"; readonly value: string }>();
 
@@ -98,30 +50,13 @@ export class SkylineScroll {
         }
         return Math.max(0, Math.min(range, element.offsetLeft - row.offsetLeft + element.offsetWidth / 2 - row.clientWidth / 2));
     }
-    private readonly frames = new Map<HTMLElement, number>();
-    private readonly targets = new WeakMap<HTMLElement, { left: number; top: number }>();
-    private readonly motions = new WeakMap<HTMLElement, Motion>();
-    /** The focus direction of the reveal now calling `move`, when it chose its anchor by it. */
-    private revealUp: boolean | undefined;
-    /** While set, `move` records each target here instead of moving. */
-    private planned: Map<HTMLElement, { left: number; top: number }> | undefined;
     /** Shelf already bottom-aligned. Horizontal moves inside it do not scroll again. */
     private pinnedShelf: HTMLElement | null = null;
 
-    restoreDetailsAnchor(element: HTMLElement, viewport: HTMLElement, immediate = false): boolean {
+    restoreDetailsAnchor(element: HTMLElement, viewport: HTMLElement): boolean {
         // TVDetailFocusScroll pins actions; TVSeriesDetailView pins the primary episode viewport.
         if (element.closest(".details-editorial, .details-season-chips, .details-episodes, .audiobook-actions") === null) return false;
-        if (immediate) {
-            // Repaints must not restart the hero move from an intermediate scrollTop.
-            const previous = this.frames.get(viewport);
-            if (previous !== undefined) cancelAnimationFrame(previous);
-            this.frames.delete(viewport);
-            viewport.scrollLeft = 0;
-            viewport.scrollTop = 0;
-            return true;
-        }
-        const motion = viewport.querySelector('.details-hero[data-media-type="series"]') === null ? MOVIE_HERO_SCROLL : SERIES_HERO_SCROLL;
-        this.move(viewport, 0, 0, motion.duration, motion.ease);
+        this.move(viewport, 0, 0);
         return true;
     }
 
@@ -168,77 +103,21 @@ export class SkylineScroll {
         return Math.min(maximum, Math.max(0, element.offsetLeft - first.offsetLeft));
     }
 
-    move(node: HTMLElement, left: number, top: number, duration = 200, ease: (progress: number) => number = easeOutCubic): void {
-        if (this.planned !== undefined) { this.planned.set(node, { left, top }); return; }
-        const previous = this.frames.get(node);
-        const target = this.targets.get(node);
-        const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (!reduced && previous !== undefined && target?.left === left && target.top === top) return;
-        if (previous !== undefined) cancelAnimationFrame(previous);
-        this.frames.delete(node);
-        this.targets.set(node, { left, top });
-        const fromLeft = node.scrollLeft;
-        const fromTop = node.scrollTop;
-        // scrollTop clamps to whole device pixels, so a sub-pixel target is already in place.
-        const still = Math.abs(node.scrollLeft - left) < 1 && Math.abs(node.scrollTop - top) < 1;
-        if (reduced || still) {
-            if (fromLeft !== left) node.scrollLeft = left;
-            if (fromTop !== top) node.scrollTop = top;
-            return;
-        }
-        if (previous === undefined) node.dispatchEvent(new Event(SCROLL_START_EVENT));
-        this.run(node, { fromLeft, fromTop, left, top, start: performance.now(), duration, ease, ...(this.revealUp === undefined ? {} : { up: this.revealUp }) });
-    }
-
-    /** The move `node` is making now. */
-    motion(node: HTMLElement): Motion | undefined {
-        return this.frames.has(node) ? this.motions.get(node) : undefined;
-    }
-
-    /** Carries on `motion` on `node` from where its own curve is now, replacing any other move there. */
-    resume(node: HTMLElement, motion: Motion): void {
-        const previous = this.frames.get(node);
-        if (previous !== undefined) cancelAnimationFrame(previous);
-        this.targets.set(node, { left: motion.left, top: motion.top });
-        this.run(node, motion);
-    }
-
-    private run(node: HTMLElement, motion: Motion): void {
-        const { fromLeft, fromTop, left, top, start, duration, ease } = motion;
-        this.motions.set(node, motion);
-        const frame = (now: number): void => {
-            if (!node.isConnected) {
-                this.frames.delete(node);
-                return;
-            }
-            const progress = Math.min(1, (now - start) / duration);
-            const eased = ease(progress);
-            node.scrollLeft = fromLeft + (left - fromLeft) * eased;
-            node.scrollTop = fromTop + (top - fromTop) * eased;
-            if (progress < 1) this.frames.set(node, requestAnimationFrame(frame));
-            else this.frames.delete(node);
-        };
-        this.frames.set(node, requestAnimationFrame(frame));
-    }
-
     /**
-     * Where `reveal` would move `viewport` for `element` now, without moving anything. `up` stands in for the
-     * previous focus, which a repaint has already removed.
+     * Tizen divergence (docs/parity-decisions.md): every scroll lands at once. A per-frame scroll re-rastered the
+     * newly exposed rows on a CPU-raster TV, which is where most of the stutter of a move came from.
      */
-    revealTarget(element: HTMLElement, container: HTMLElement, viewport: HTMLElement, up: boolean): { left: number; top: number } | undefined {
-        const planned = new Map<HTMLElement, { left: number; top: number }>();
-        const pinned = this.pinnedShelf;
-        this.planned = planned;
-        try { this.reveal(element, container, undefined, up); } finally { this.planned = undefined; this.pinnedShelf = pinned; }
-        return planned.get(viewport);
+    move(node: HTMLElement, left: number, top: number): void {
+        // scrollTop clamps to whole device pixels, so a sub-pixel target is already in place.
+        if (Math.abs(node.scrollLeft - left) >= 1) node.scrollLeft = left;
+        if (Math.abs(node.scrollTop - top) >= 1) node.scrollTop = top;
     }
 
-    reveal(element: HTMLElement, container: HTMLElement, previous?: Element | null, movingUp?: boolean): void {
+    reveal(element: HTMLElement, container: HTMLElement, previous?: Element | null): void {
         if (element.closest(".settings-categories") !== null) return;
         if (element.closest(".browse-nav, .skyline-selector:not(.details-audio-picker)") !== null) return;
         const viewport = element.closest<HTMLElement>(".browse-panel-list, .browse-letters, .details-popover-scroll, .details-audio-picker, .settings-modal-options, .settings-pane, .skyline-content, .accounts-rail, .accounts-pane, .accounts-settings, .audiobook-description-body, .audio-player-modal-list, .rows-editor-list") ?? container;
-        // TVAlphabetRail.swift:43-44: the open rail scrolls to the focused letter. Entering, its chips are still growing
-        // from 10 to 38, so measure the letter where it lands: each open chip is 38 tall, 4 below the one above. The rail draws
+        // TVAlphabetRail.swift:43-44: the open rail scrolls to the focused letter: each open chip is 38 tall, 4 below the one above. The rail draws
         // into the bottom safe area like Apple's ScrollView but reveals within its frame, so its bottom padding stays clear.
         if (viewport.matches(".browse-letters")) {
             const top = Array.prototype.indexOf.call(viewport.children, element) * (OPEN_LETTER + LETTER_GAP);
@@ -246,15 +125,6 @@ export class SkylineScroll {
             const visible = viewport.clientHeight - parseFloat(getComputedStyle(viewport).paddingBottom);
             const target = top < viewport.scrollTop ? top : bottom > viewport.scrollTop + visible ? bottom - visible : viewport.scrollTop;
             viewport.scrollTop = target;
-            // A still-collapsed column is too short to scroll that far; finish once the chip has grown.
-            if (viewport.scrollTop < target) {
-                const grown = (event: TransitionEvent): void => {
-                    if (event.propertyName !== "height") return;
-                    element.removeEventListener("transitionend", grown);
-                    if (document.activeElement === element) viewport.scrollTop = target;
-                };
-                element.addEventListener("transitionend", grown);
-            }
             return;
         }
         // TVActionPopoverMenu.onAppear: a long list opens with its initial row in the centre. Apple draws no other anchor;
@@ -287,7 +157,9 @@ export class SkylineScroll {
         let cardRect: DOMRect | undefined;
         if (row !== null) {
             const bounds = row.getBoundingClientRect();
-            cardRect = element.getBoundingClientRect();
+            // The layout box without the focus scale (centred origin): the scale now applies at once, and the reveal keeps Apple's unscaled offsets.
+            const scaled = element.getBoundingClientRect(), width = element.offsetWidth, height = element.offsetHeight;
+            cardRect = new DOMRect((scaled.left + scaled.right - width) / 2, (scaled.top + scaled.bottom - height) / 2, width, height);
             // Rows padded for a focus lift keep the lifted card inside that padding.
             const style = getComputedStyle(row);
             // --reveal-end is the row's end inset: the right edge, or the left one when the row reads right to left.
@@ -321,7 +193,7 @@ export class SkylineScroll {
             const header = section.previousElementSibling?.getBoundingClientRect();
             if (header === undefined) return;
             const headingTop = viewport.scrollTop + header.top - bounds.top;
-            const up = movingUp ?? (previous?.isConnected === true && previous.getBoundingClientRect().top > rect.top);
+            const up = previous?.isConnected === true && previous.getBoundingClientRect().top > rect.top;
             const series = container.querySelector('.details-hero')?.getAttribute('data-media-type') === 'series';
             const cast = section.classList.contains('details-people');
             const posters = section.hasAttribute('data-detail-section');
@@ -335,10 +207,7 @@ export class SkylineScroll {
             // A section fully reachable on the unscrolled page needs no upward reveal.
             const artwork = element.querySelector('.browse-art');
             const visibleAtTop = headingTop >= 0 && viewport.scrollTop + (artwork ?? element).getBoundingClientRect().bottom - bounds.top <= viewport.clientHeight;
-            this.revealUp = up;
-            // Movie's centring scrollTo runs in withAnimation(.easeInOut(duration: 0.45)) (TVDetailFocusScroll.swift:57, 102-104).
-            const motion = !series && posters ? MOVIE_HERO_SCROLL : undefined;
-            try { this.move(viewport, 0, up && visibleAtTop ? 0 : Math.max(0, headingTop - target), motion?.duration, motion?.ease); } finally { this.revealUp = undefined; }
+            this.move(viewport, 0, up && visibleAtTop ? 0 : Math.max(0, headingTop - target));
             return;
         }
         const shelf = element.closest<HTMLElement>('[data-scroll-align="bottom"]');
@@ -430,8 +299,6 @@ export class SkylineScroll {
     }
 
     stop(): void {
-        for (const frame of this.frames.values()) cancelAnimationFrame(frame);
-        this.frames.clear();
         this.pinnedShelf = null;
     }
 }

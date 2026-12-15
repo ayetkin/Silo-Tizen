@@ -193,7 +193,7 @@ detailTest("a Details page without a backdrop keeps the page tint and never crop
     assert.match(await tv.page.locator(".details-page-wash").evaluate(node => (node as HTMLElement).style.background), /rgba\(10, 31, 36, 0\.42\)/, "TVDetailPageSurface fallback (0.04, 0.12, 0.14) at .42");
 });
 
-detailTest("the backdrop sits on Apple's surface and ThumbHash, fades in, and shows a film mark when it fails", async tv => {
+detailTest("the backdrop sits on Apple's surface and ThumbHash, shows at once, and shows a film mark when it fails", async tv => {
     await patchDetail(tv, "movie:m0001", {
         backdrop_url: "/art/last-signal-backdrop.svg?details-fail=1",
         backdrop_thumbhash: "1QcSHQRnh493V4dIh4eXh1h4kJUI",
@@ -214,9 +214,10 @@ detailTest("the backdrop sits on Apple's surface and ThumbHash, fades in, and sh
         const image = document.querySelector<HTMLElement>(".details-hero .skyline-art-frame img");
         const frame = image?.parentElement;
         if (image === null || frame === null || frame === undefined || !["loaded", "cached"].includes(frame.dataset.art ?? "")) return null;
-        return { opacity: getComputedStyle(image).opacity, transition: frame.dataset.art === "loaded" ? getComputedStyle(image).transitionDuration : "cached" };
-    }, null, value => value.opacity === "1", "loaded backdrop");
-    assert.ok(loaded.transition === "0.12s" || loaded.transition === "cached", JSON.stringify(loaded));
+        return { opacity: getComputedStyle(image).opacity, transition: getComputedStyle(image).transitionDuration };
+    }, null, () => true, "loaded backdrop");
+    // Apple fades the image in over 0.12 s; Tizen shows it at once (docs/parity-decisions.md, No motion).
+    assert.deepEqual(loaded, { opacity: "1", transition: "0s" });
 });
 
 function readout(): { labels: { text: string; size: string; weight: string; tracking: string; color: string }[]; values: { text: string; size: string; weight: string; color: string; width: number; height: number; fill: string }[]; opacity: string } | null {
@@ -294,22 +295,21 @@ detailTest("ratings that do not fit drop whole from the end of the server's list
     assert.equal(row.inside, true);
 });
 
-detailTest("the logo cross-fades over the text title in 0.2 s on first decode", async tv => {
+detailTest("the logo replaces the text title at once on first decode", async tv => {
+    // Apple cross-fades in 0.2 s (TVDecodedLogoTitle); Tizen swaps at once (docs/parity-decisions.md, No motion).
     await tv.page.evaluate(() => {
-        const seen: { animation: string; timing: string; exit: boolean }[] = [];
-        (window as unknown as { logoFades: typeof seen }).logoFades = seen;
+        const seen: { animation: string; text: boolean; exit: boolean }[] = [];
+        (window as unknown as { logoSwaps: typeof seen }).logoSwaps = seen;
         new MutationObserver(() => {
-            const logo = document.querySelector(".details-editorial .details-logo.details-logo-enter");
+            const logo = document.querySelector(".details-editorial .details-logo");
             if (logo === null || seen.length > 0 || logo.parentElement === null) return;
-            seen.push({ animation: getComputedStyle(logo).animationDuration, timing: getComputedStyle(logo).animationTimingFunction, exit: logo.parentElement.querySelector(".details-title-exit .requests-title-primary") !== null });
+            seen.push({ animation: getComputedStyle(logo).animationName, text: logo.parentElement.querySelector(".requests-title-primary") !== null, exit: document.querySelector(".details-title-exit") !== null });
         }).observe(document.body, { childList: true, subtree: true });
     });
     await tv.page.locator(MOVIE).first().click();
     await tv.page.locator(".details-editorial .details-logo").waitFor();
-    const fade = await tv.page.evaluate(() => (window as unknown as { logoFades: { animation: string; timing: string; exit: boolean }[] }).logoFades[0]);
-    assert.deepEqual(fade, { animation: "0.2s", timing: "ease-in-out", exit: true });
-    await tv.jump(250);
-    assert.equal(await tv.page.locator(".details-title-exit").count(), 0, "the text leaves once the fade ends");
+    const swap = await tv.page.evaluate(() => (window as unknown as { logoSwaps: { animation: string; text: boolean; exit: boolean }[] }).logoSwaps[0]);
+    assert.deepEqual(swap, { animation: "none", text: false, exit: false });
 });
 
 detailTest("the series season count leaves out a season numbered 0", async tv => {
@@ -323,9 +323,9 @@ detailTest("the series season count leaves out a season numbered 0", async tv =>
     assert.ok(facts.includes(`${count - 1} Season${count - 1 === 1 ? "" : "s"}`), JSON.stringify({ facts, count }));
 });
 
-for (const media of ["movie:m0001", "series:s1"] as const) detailTest(`returning to the ${media.split(":")[0]} hero scrolls on Apple's curve`, async tv => {
-    // TVDetailFocusScroll: easeInOut 0.45 s. TVSeriesDetailView animatePage: 0.55 s on (0.4, 0) (0.2, 1).
-    const [duration, half] = media === "movie:m0001" ? [450, 0.5] : [550, 0.77556];
+for (const media of ["movie:m0001", "series:s1"] as const) detailTest(`returning to the ${media.split(":")[0]} hero scrolls to the top at once`, async tv => {
+    // Apple animates this (TVDetailFocusScroll easeInOut 0.45 s, TVSeriesDetailView animatePage 0.55 s); Tizen lands at once
+    // (docs/parity-decisions.md, No motion).
     const scrollTop = (): Promise<number> => tv.page.evaluate(() => document.querySelector<HTMLElement>(".browse")?.scrollTop ?? 0);
     await tv.page.locator(`[data-section="recently_added"] [data-focus="${media}"]`).first().click();
     await tv.page.locator('[data-focus="more"]').waitFor();
@@ -343,17 +343,14 @@ for (const media of ["movie:m0001", "series:s1"] as const) detailTest(`returning
     // The focus scroll runs on the TV clock; keep it moving, as a slow runner can start the scroll after the first jump.
     await tv.eventually(async () => { if (await scrollTop() > 100) return true; await tv.jump(100); return false; }, "the cast row scrolled the page");
     await tv.jump(1000);
-    // A paused clock makes the sample below land exactly half-way through the move.
+    // A paused clock proves no frame finishes the move.
     await tv.eventually(async () => tv.pendingReplies <= tv.fake.heldReplies, "answers delivered before the clock pauses");
     await pauseTvClock(tv);
     const from = await scrollTop();
     const inHero = (): Promise<boolean> => tv.page.evaluate(() => document.activeElement?.closest(".details-editorial") !== null);
     for (let step = 0; step < 6 && !(await inHero()); step++) await tv.remote(38);
     assert.ok(await inHero(), "Up reaches the hero actions");
-    await tv.jump(duration / 2);
-    const middle = await scrollTop();
-    assert.ok(Math.abs(middle - from * (1 - half)) <= from * 0.05, JSON.stringify({ from, middle, expected: from * (1 - half) }));
-    await tv.jump(duration);
+    assert.ok(from > 100, `the page left its top (${from})`);
     assert.equal(await scrollTop(), 0);
 });
 

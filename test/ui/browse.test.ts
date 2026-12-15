@@ -1384,14 +1384,14 @@ browseTest("Box set hero title splits on colons and dashes like Details", async 
 }, { catalog: new BoxSetCatalog() });
 
 // Box set Play is TVPrimaryPillButton with stabilizesFocusMotion (TVDetailActions.swift:53-67, silo-apple main 71a3beb9): it does not
-// lift when focused and presses from 1 to 0.98 (:770), easeOut fastDuration (:745).
+// lift when focused and presses from 1 to 0.98 (:770). Tizen snaps the press with no transition (docs/parity-decisions.md, "No motion").
 for (const reduced of [false, true]) browseTest(`Box set Play stays at 1 when focused and presses to 0.98 (reduced motion: ${reduced})`, async tv => {
     await tv.page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
     await tv.page.locator('[data-focus="search"]').click();
     await tv.page.fill("#browse-search", "potter"); await tv.remote(IME_DONE);
     await tv.page.locator('[data-focus="box-set:12:1241"]').click();
     await showing(tv, "boxSet:12:1241");
-    await assertPressedLook(tv, tv.page.locator('[data-focus="play"].box-set-play'), { focusScale: 1, heldScale: 0.98, heldOpacity: 1, animates: "scale" }, reduced);
+    await assertPressedLook(tv, tv.page.locator('[data-focus="play"].box-set-play'), { focusScale: 1, heldScale: 0.98, heldOpacity: 1 }, reduced);
 }, { catalog: new BoxSetCatalog() });
 
 browseTest("Box set Play stays on the first screen with and without a backdrop", async (tv, catalog) => {
@@ -2369,13 +2369,13 @@ browseTest("a late Recommended artwork probe upgrades only image fields", async 
     const focused = await tv.focused();
     const title = catalog.titles.get("movie:m0001");
     assert.ok(title);
-    const image = tv.page.locator('.skyline-art-frame img').last();
-    const before = await image.getAttribute("src");
-    assert.ok(before);
-    catalog.add({ ...title, title: "Changed server membership title", backdrop: `${new URL(before).pathname}?art=large` });
+    // The landing draws no backdrop (docs/parity-decisions.md, "Black browse background"), so the upgrade shows as the
+    // sized re-read; the changed title it carries must not replace the card's.
+    catalog.add({ ...title, title: "Changed server membership title", backdrop: "/art/movie%3Am0001.svg?art=large" });
     const collections = tv.fake.requests.filter(request => request.path === "/library/12/collections").length;
     lateLibraryImages.release();
-    await tv.eventually(async () => (await tv.page.locator('.skyline-art-frame img').last().getAttribute("src"))?.includes("art=large") === true, "current library artwork upgraded");
+    await tv.eventually(async () => tv.fake.requests.some(request => request.path === "/library/12/sections?image_size=medium&logo_width=880&backdrop_width=1344"), "library sections re-read at the probed widths");
+    await afterPaint(tv);
     assert.equal(await tv.focused(), focused);
     assert.equal(tv.fake.requests.filter(request => request.path === "/library/12/collections").length, collections);
     assert.equal(tv.fake.requests.filter(request => request.path.startsWith("/library/12/sections")).length, 2);
@@ -4227,17 +4227,16 @@ browseTest("Skyline keeps bounded type tabs and a passive marquee whose text fol
     assert.equal(tv.fake.requests.length, reads);
 });
 
-browseTest("row scrolling has intermediate frames without delaying focus", async (tv) => {
+browseTest("row scrolling lands at once without delaying focus", async (tv) => {
     await tv.page.clock.pauseAt(await tv.page.evaluate(() => Date.now() + 1000));
-    await tv.page.evaluate(() => { document.querySelector(".browse")?.setAttribute("data-probe", "scroll"); });
+    const before = await tv.page.locator(".browse .skyline-content").evaluate((node) => node.scrollTop);
     await press(tv, "ArrowDown");
     assert.equal(await tv.focused(), "series:s1");
+    // No motion outside the player (docs/parity-decisions.md): the scroll is final in the key's own task.
     const start = await tv.page.locator(".browse .skyline-content").evaluate((node) => node.scrollTop);
-    await tv.page.clock.runFor(80);
-    const middle = await tv.page.locator(".browse .skyline-content").evaluate((node) => node.scrollTop);
-    await tv.page.clock.runFor(300);
+    await tv.page.clock.runFor(380);
     const end = await tv.page.locator(".browse .skyline-content").evaluate((node) => node.scrollTop);
-    assert.ok(start < middle && middle < end, `${start} < ${middle} < ${end}`);
+    assert.ok(start > before && start === end, `${before} < ${start} === ${end}`);
 });
 
 browseTest("Continue Watching keeps landscape geometry when backdrop or progress metadata is missing", async (tv) => {
@@ -4285,12 +4284,8 @@ browseTest("a populated Home changes route without copying every descendant's co
     });
     assert.ok(reads < 20, `navigation must not read computed styles for every card node: ${reads}`);
     await showing(tv, "library:loading");
-    const snapshot = tv.page.locator(".skyline-route-outgoing");
-    assert.equal(await snapshot.getAttribute("aria-hidden"), "true");
-    assert.equal(await snapshot.locator(".browse-card:not(.skyline-explore)").count(), 120);
-    assert.equal(await snapshot.locator(".skyline-explore").count(), 6);
-    assert.equal(await snapshot.locator(".browse-nav, [data-focus]").count(), 0);
-    assert.deepEqual(await snapshot.locator(".browse-art").first().evaluate((node) => ({ width: node.clientWidth, height: node.clientHeight })), { width: 176, height: 264 });
+    // Route changes draw no outgoing copy of Home.
+    assert.equal(await tv.page.locator(".skyline-route-outgoing").count(), 0);
     response.release();
     await showing(tv, "library:12");
     assert.equal(await tv.focused(), "movie:m0001");

@@ -163,7 +163,7 @@ async function holdPhoto(tv: Tv): Promise<{ requests: Request[]; release(status?
     };
 }
 
-test("thumbhash stays under a held photo, focus does not fetch, and the loaded image fades", async () => {
+test("thumbhash stays under a held photo, focus does not fetch, and the loaded image shows at once", async () => {
     const tv = await openTv(browser, { app: "browse", ...(CAPTURE === undefined ? {} : { video: `${CAPTURE}/normal-motion` }) });
     try {
         await tv.page.emulateMedia({ reducedMotion: "no-preference" });
@@ -197,8 +197,8 @@ test("thumbhash stays under a held photo, focus does not fetch, and the loaded i
         await shot(tv, "thumbhash-held");
         held.release(200);
         await tv.eventually(async () => await portrait.getAttribute("data-person-portrait") === "loaded", "photo loaded");
-        assert.equal(await image.evaluate(node => getComputedStyle(node).transitionDuration), "0.12s");
-        await tv.eventually(async () => await image.evaluate(node => getComputedStyle(node).opacity) === "1", "photo faded in");
+        // No motion outside the player: the loaded photo replaces the thumbhash at once.
+        assert.deepEqual(await image.evaluate(node => [getComputedStyle(node).transitionDuration, getComputedStyle(node).opacity]), ["0s", "1"]);
         await shot(tv, "photo-loaded");
         assert.deepEqual(tv.console, []);
     } finally { await tv.page.context().close(); }

@@ -351,7 +351,7 @@ test("Settings pins its rail, resets pane scroll and keeps modal background geom
     } finally { await tv.page.context().close(); }
 });
 
-test("Settings rail rows animate focus and snap pressed until Select release opens the pane", async () => {
+test("Settings rail rows snap focus and press until Select release opens the pane", async () => {
     const { tv } = await setup();
     try {
         await openSettings(tv);
@@ -385,7 +385,7 @@ test("Settings pane rows snap on press and cancellation, then open on Select rel
     } finally { await tv.page.context().close(); }
 });
 
-test("Acknowledgements Done uses Settings row focus and pressed motion and closes on release", async () => {
+test("Acknowledgements Done uses Settings row focus and pressed look and closes on release", async () => {
     const { tv } = await setup();
     try {
         await openSettings(tv);
@@ -2171,7 +2171,7 @@ test("Settings Playback shows Still watching prompt after Auto-play next, defaul
     } finally { await tv.page.context().close(); }
 });
 
-test("Settings sign-out confirmation fades scrim and card together over 0.2 s ease-out without clamping three-line titles", async () => {
+test("Settings sign-out confirmation shows scrim and card at once without clamping three-line titles", async () => {
     const { tv } = await setup();
     try {
         await tv.page.evaluate(() => window.browseHarness.seedServerName("Very Long Living Room Media Library Server Name Extended Across Multiple Wrapped Lines"));
@@ -2193,16 +2193,10 @@ test("Settings sign-out confirmation fades scrim and card together over 0.2 s ea
                 titleHeight: title?.getBoundingClientRect().height ?? 0,
             };
         });
-        assert.deepEqual(layout.cardAnimation, ["skyline-appear", "0.2s", "ease-out"]);
-        assert.deepEqual(layout.scrimAnimation, ["skyline-appear", "0.2s", "ease-out"]);
+        assert.equal(layout.cardAnimation[0], "none", "the card appears at once");
+        assert.equal(layout.scrimAnimation?.[0], "none", "the scrim appears at once");
         assert.equal(layout.webkitLineClamp, "none");
         assert.ok(layout.titleHeight >= layout.lineHeight * 2.9, `expected >=3 unclamped lines, got height=${layout.titleHeight} lineHeight=${layout.lineHeight}`);
-        await tv.page.emulateMedia({ reducedMotion: "reduce" });
-        const reduced = await dialog.evaluate(node => {
-            const scrim = document.querySelector<HTMLElement>(".confirm-dialog-scrim");
-            return [getComputedStyle(node).animationName, scrim === null ? "" : getComputedStyle(scrim).animationName];
-        });
-        assert.deepEqual(reduced, ["none", "none"]);
         assert.deepEqual(tv.console, []);
     } finally { await tv.page.context().close(); }
 });

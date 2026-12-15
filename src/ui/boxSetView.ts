@@ -32,7 +32,7 @@ export function boxSetView(detail: CatalogBoxSetDetail, context: ViewContext, pl
     const layout = el("div", "details-hero");
     layout.dataset.mediaType = "box-set";
     const backdrop = artworkUrl(detail.boxSet.backdropUrl, context.baseUrl) ?? "";
-    const background = heroBackdrop(backdrop, detail.boxSet.backdropThumbhash, boxSetTints, true);
+    const background = heroBackdrop(backdrop, detail.boxSet.backdropThumbhash, boxSetTints);
     if (backdrop === "") background.querySelector(".skyline-art-frame")?.remove();
     const wash = background.querySelector<HTMLElement>(".skyline-tint-wash");
     wash?.classList.add("details-page-wash");

@@ -135,7 +135,7 @@ interface Active {
 export function mountSignIn(root: HTMLElement, options: SignInOptions): SignInScreens {
     const core = options.core;
     const clock: Clock = core.clock ?? systemClock;
-    const backdrop = new MarqueeBackdrop(clock);
+    const backdrop = new MarqueeBackdrop();
     const host = new ScreenHost(root, undefined, backdrop.element);
     root.classList.add("signin", "signin-auth");
     let address = options.address ?? readServer(core) ?? "";

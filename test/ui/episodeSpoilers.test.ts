@@ -149,7 +149,8 @@ test("spoiler switches off leave the still and the description visible", async (
         assert.equal(await tv.page.locator('[data-section="continue_watching"] [data-focus="episode:s1e12"] .episode-spoiler-blur').count(), 0);
         await tv.page.locator('[data-section="continue_watching"] [data-focus="episode:s1e12"]').focus();
         await tv.eventually(async () => (await tv.page.locator(".skyline-marquee-layer:not(.skyline-outgoing) .skyline-synopsis").allInnerTexts()).includes("Secret chapter"), "episode description");
-        assert.match(await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-backdrop").getAttribute("src") ?? "", /-still\.svg$/);
+        // Home draws no focus backdrop (docs/parity-decisions.md, Black browse background), so the card carries the still.
+        assert.deepEqual(await image.evaluate(node => ({ src: node.getAttribute("src") ?? "", filter: getComputedStyle(node).filter })).then(read => ({ still: /-still\.svg/.test(read.src), filter: read.filter })), { still: true, filter: "none" });
         assert.deepEqual(tv.console, []);
     } finally { await tv.page.context().close(); }
 });

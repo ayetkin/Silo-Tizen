@@ -7,16 +7,14 @@ import { marqueeBadges, marqueeMeta, marqueeRating, marqueeTitle } from "./cardP
 import { actionButton, zoneNode } from "./browseViews.ts";
 import { el, onDecoded } from "./screen.ts";
 import { TMDB_LOGO_PATH } from "./acknowledgements.ts";
-import { SCROLL_START_EVENT, SkylineScroll } from "./skylineScroll.ts";
-import { MARQUEE_REST_MILLISECONDS, type EnrichedHeroArtwork, type HeroEnrichmentState } from "./homeEnrichment.ts";
+import { SkylineScroll } from "./skylineScroll.ts";
 import { profileMenuAvatar } from "./navigationAvatar.ts";
 import { navigationRoots } from "./navigation.ts";
 import type { PrimaryMenu } from "../contracts/v2/navigation.ts";
 import { menuIcon } from "./navigationIcon.ts";
 import { remoteKey } from "./keys.ts";
 import { heldSelect, moveSelect } from "./selectRelease.ts";
-import { HeroWash, heroBackdrop, heroCover, resolveHeroArtwork, type CoverAspect, type HeroArtwork, type Tints, type WashSink } from "./heroBackdrop.ts";
-import { hidesCardOverview, hidesMarqueeBackdrop, hidesMarqueePoster, marqueeUsesSeriesArt, type EpisodeSpoilerSettings } from "./episodeSpoilers.ts";
+import { hidesCardOverview, type EpisodeSpoilerSettings } from "./episodeSpoilers.ts";
 import { DescriptionTranslations, MARQUEE_TRANSLATION_DWELL_MS, marqueeTranslationRequest } from "./descriptionTranslation.ts";
 import type { LibraryMode } from "./libraryDiscovery.ts";
 import { documentIsRightToLeft } from "../i18n/direction.ts";
@@ -41,12 +39,6 @@ const PERSONAL_MENU_TITLES = { watchlist: "menu.watchlist", favorites: "menu.fav
 /** TVLibraryPillRow: the three destinations a library offers. */
 const MODE_TITLES = { Recommended: "library.recommended", Collections: "library.collections", Browse: "library.browse" } as const satisfies Record<LibraryMode, MessageKey>;
 
-/** `SiloTheme.Skyline.marqueeCrossfadeDuration` (silo-apple 85679e7 `Theme/SiloTheme.swift:304`). */
-const MARQUEE_CROSSFADE_MILLISECONDS = 240;
-/** `SiloTheme.Skyline.marqueeBackdropHoldCapMilliseconds` (`Theme/SiloTheme.swift:309`). */
-const MARQUEE_BACKDROP_HOLD_CAP_MILLISECONDS = 320;
-/** The longest close fade: the sign-out confirmation's easeOut(0.2) (`Components/AccountRemovalConfirmation.swift:34`). */
-const PANEL_LEAVE_MILLISECONDS = 200;
 /** SiloTheme.Skyline.cascadeMaxVisibleRows: a longer library list scrolls inside the panel. */
 const LIBRARY_LIST_MAX_ROWS = 6;
 
@@ -165,11 +157,6 @@ export class Skyline {
     private readonly body = el("div", "skyline-content");
     private readonly scrim = el("div", "skyline-dropdown-scrim");
     private readonly flyout = el("div", "skyline-selector skyline-panel skyline-flyout");
-    /** Copies of a closed panel fading out, as Apple's persistent panels do; never focusable or announced. */
-    private readonly leaving = el("div", "skyline-leaving");
-    private clearLeaving = (): void => undefined;
-    /** Where, in the open panel, its scale is anchored: under the tab or avatar centre. */
-    private panelOrigin = 0;
     private flyoutItem: FocusItem | undefined;
     private flyoutItems: FocusItem[] = [];
     private libraryRow: FocusItem | undefined;
@@ -183,29 +170,11 @@ export class Skyline {
     private dismissedAnchor: string | undefined;
     private cancelDwell = (): void => undefined;
     private previewId: string | undefined;
-    /** The marquee's backdrop layer and what it draws; the text layer above it follows focus on its own. */
-    private art: HTMLElement | undefined;
     private pendingLogo: HTMLImageElement | undefined;
-    private artKey: string | undefined;
-    /** TVRootHeroBackdrop.hasDisplayedArtwork: only artwork after the first crossfades. */
-    private artShown = false;
-    private cancelRest = (): void => undefined;
-    /** The backdrop swap waiting out the 150 ms rest, then one a row scroll holds. */
-    private restingBackdrop: (() => void) | undefined;
-    private heldBackdrop: (() => void) | undefined;
-    /** setBackdropDeferred: a row-change scroll holds the backdrop until its 320 ms cap. */
-    private rowScrolling = false;
-    private cancelHoldCap = (): void => undefined;
-    private readonly tints = new Map<string, Tints>();
-    /** TVHeroAmbientWash: one tint wash under every backdrop the marquee shows. */
-    private readonly wash: HeroWash;
-    /** The 190 px top scrim every Home backdrop carries, shared: it sits above all of them, so a crossfade blends the art under one strip. */
-    private readonly topScrim = el("div", "skyline-hero-scrim");
     private selected = "home";
     private sharedScene = false;
     private scopes = new Map<VideoTab, string>();
     private visible = false;
-    private immediatePreview = true;
     private readonly container: HTMLElement;
     private readonly clock: Clock;
     private readonly activate: (target: RootTarget, mode?: LibraryMode) => void;
@@ -219,11 +188,8 @@ export class Skyline {
     /** Profile spoiler switches. Off until browse installs the owner. */
     spoilers: () => EpisodeSpoilerSettings = () => ({ hidesImages: false, hidesOverviews: false });
     filled: (card: Card) => Card = card => card;
-    /** A row change starts the focused card's detail read without the 150 ms rest (restForRowChange). */
-    rowChangeRead: () => void = () => undefined;
     /** What Home's detail reads added for a title: the aired and cast line, and Continue Watching's saved-file chips. */
     details: (card: Card, continuing: boolean) => { readonly line: string | undefined; readonly badges: readonly string[] | undefined } = () => ({ line: undefined, badges: undefined });
-    heroEnrichment: (card: Card, continuing: boolean) => { readonly canLoad: boolean; readonly state: HeroEnrichmentState; readonly artwork: EnrichedHeroArtwork | undefined } = () => ({ canLoad: false, state: "notStarted", artwork: undefined });
     translations: DescriptionTranslations | undefined;
     private shown: { card: Card; row: string; continuing: boolean; featured: boolean } | undefined;
     /** True while this visit's scene includes the marquee. Calendar and Settings do not. */
@@ -262,16 +228,10 @@ export class Skyline {
         this.scrim.addEventListener("click", () => { if (this.confirmation) this.back(); });
         this.flyout.hidden = true;
         this.flyout.setAttribute("role", "menu");
-        this.leaving.setAttribute("aria-hidden", "true");
-        this.leaving.inert = true;
-        this.wash = new HeroWash(clock);
-        this.topScrim.hidden = true;
-        this.marquee.prepend(this.wash.element, this.topScrim);
         this.marquee.setAttribute("aria-live", "polite");
         this.marquee.setAttribute("aria-atomic", "true");
         container.addEventListener("focusin", this.onFocus);
         container.addEventListener("keydown", this.onKey, true);
-        this.body.addEventListener(SCROLL_START_EVENT, this.onRowScrollStart);
     }
 
     private avatarState: { readonly name: string; readonly reference: string | undefined; readonly baseUrl: string; readonly text?: string | undefined } | undefined;
@@ -383,7 +343,7 @@ export class Skyline {
         balance.setAttribute("aria-hidden", "true");
         replaceNodes(this.tabs, [searchItem.element, this.roots, balance]);
         this.rebuildToolsDom();
-        this.syncSelection(this.selected, false);
+        this.syncSelection(this.selected);
         if (this.avatarState !== undefined) this.applyAvatar(this.avatarState);
         // Removing the focused tab moves focus to the next control, the first title. Put the same
         // tab back when it is still in the strip, before that move can be recorded as content focus.
@@ -450,12 +410,9 @@ export class Skyline {
         replaceNodes(profile.element, [avatar]);
     }
 
-    private syncSelection(selected: string, animate: boolean): void {
+    private syncSelection(selected: string): void {
         for (const item of this.items) {
             const current = item.key === selected ? "page" : "false";
-            const previous = item.element.getAttribute("aria-current");
-            // TVTopMenuCapsuleChrome: a selection change eases over 0.18 s; a focus change springs. Focusing a tab ends it.
-            if (animate && previous !== null && previous !== current && item.element !== document.activeElement) item.element.setAttribute("data-selection-motion", "");
             item.element.setAttribute("aria-current", current);
             if (item.element.getAttribute("role") === "tab") item.element.setAttribute("aria-selected", String(item.key === selected));
         }
@@ -495,11 +452,10 @@ export class Skyline {
         this.marqueeShown = preview;
         // Home to Calendar drops the marquee without hide(). The dwell must not finish off screen.
         if (!preview) this.cancelTranslation();
-        if (this.selected !== selected) this.immediatePreview = true;
         this.selected = selected;
         this.sharedScene = preview && (libraryRoot || selected === "home" || selected === "for_you");
         if (preview && libraryRoot && view.focus === undefined) view = { ...view, focus: { zone: "nav", key: selected } };
-        this.syncSelection(selected, true);
+        this.syncSelection(selected);
         const zones = this.buildChromeZones(selected);
         const prepare = (): void => {
             // FocusHost has saved the viewport before child views move cached nodes.
@@ -528,8 +484,8 @@ export class Skyline {
         this.syncSurfaceState();
         if (preview && !this.translationArmed) this.armTranslation();
         // The bar, its menus and the hero layers are the shell's, not the view's: FocusHost leaves their direction to the page.
-        for (const node of [this.scrim, this.nav, this.selector, this.flyout, this.leaving, this.marquee]) node.setAttribute("data-chrome", "");
-        return { ...view, prepare, transition: { key: libraryKey ?? selected, group: selected }, content: [this.scrim, this.nav, this.selector, this.flyout, this.leaving, ...(preview ? [this.marquee] : []), this.body], zones: this.confirmation ? zones.filter(zone => zone.id === "selector") : [...zones, ...view.zones], back: selected === "search" ? view.back : () => this.back() };
+        for (const node of [this.scrim, this.nav, this.selector, this.flyout, this.marquee]) node.setAttribute("data-chrome", "");
+        return { ...view, prepare, transition: { key: libraryKey ?? selected, group: selected }, content: [this.scrim, this.nav, this.selector, this.flyout, ...(preview ? [this.marquee] : []), this.body], zones: this.confirmation ? zones.filter(zone => zone.id === "selector") : [...zones, ...view.zones], back: selected === "search" ? view.back : () => this.back() };
     }
 
     hide(): void {
@@ -537,8 +493,6 @@ export class Skyline {
         this.visible = false;
         this.marqueeShown = false;
         this.close();
-        this.clearLeaving();
-        this.suspendBackdrop();
         this.cancelTranslation();
         this.container.classList.remove("skyline-root", "skyline-preview", "skyline-library", "skyline-home");
     }
@@ -548,7 +502,6 @@ export class Skyline {
         const shown = this.shown;
         if (shown === undefined || this.previewId !== `${shown.row}:${shown.card.id}`) return;
         this.draw(shown.card, shown.row, shown.continuing, shown.featured);
-        if (!this.backdropPending()) this.showBackdrop(shown.card, shown.continuing, false, false);
     }
 
     /** Fills in what a detail read added for the shown title, in place, when its answer lands. */
@@ -557,7 +510,6 @@ export class Skyline {
         if (shown === undefined || shown.card.id !== id) return;
         const layer = this.marquee.querySelector<HTMLElement>(".skyline-marquee-layer:not(.skyline-outgoing)");
         if (layer !== null) this.fillDetails(layer, shown.card, shown.continuing);
-        if (!this.backdropPending()) this.showBackdrop(shown.card, shown.continuing, true, false);
     }
 
     /** The shown language changed: the marquee's meta, detail line and chips are written again for the title on show. */
@@ -588,214 +540,21 @@ export class Skyline {
 
     /**
      * TVFocusMarquee.preview (silo-apple 85679e7 `tvOS/Components/TVFocusMarquee.swift:779-816`): the title, meta and
-     * synopsis follow focus at once with no animation (`:1249`, `:1262-1264`); only the backdrop waits.
+     * synopsis follow focus at once with no animation (`:1249`, `:1262-1264`).
+     * Tizen divergence (docs/parity-decisions.md): the marquee draws no backdrop or tint wash, so the page stays black.
      */
     preview(card: Card, row: string, continuing = false, featured = false): void {
         const identity = `${row}:${card.id}`;
         if (this.previewId === identity && this.shown?.card === card && this.shown.continuing === continuing && this.shown.featured === featured) {
-            // hide() cancels the dwell and the backdrop rest and keeps this card. Coming back has to restore both.
+            // hide() cancels the dwell and keeps this card. Coming back has to restore it.
             if (!this.translationArmed) this.armTranslation();
-            if (!this.backdropPending()) this.showBackdrop(card, continuing, false);
             return;
         }
         // Focus owns the dwell immediately; capability/repaint callbacks must not rearm the outgoing card.
         this.cancelTranslation();
-        const rowChange = this.shown?.row !== row;
-        const cold = this.previewId === undefined || this.immediatePreview;
         this.previewId = identity;
-        this.immediatePreview = false;
         this.draw(card, row, continuing, featured);
         this.armTranslation();
-        // cancelBackdropWork: a swap still waiting for an earlier card must never land under this one.
-        this.dropPendingBackdrop();
-        if (cold) {
-            // restImmediately: a newly shown feed paints its first backdrop on the first frame.
-            this.artShown = false;
-            this.showBackdrop(card, continuing, false);
-            return;
-        }
-        const swap = (): void => this.showBackdrop(card, continuing, true);
-        // restForRowChange: a scroll already under way is the gate, so the rest is skipped and the scroll holds the swap.
-        if (this.rowScrolling && rowChange) {
-            this.restForRowChange(swap);
-            return;
-        }
-        this.restingBackdrop = swap;
-        this.cancelRest = this.clock.schedule(() => {
-            this.cancelRest = () => undefined;
-            this.restingBackdrop = undefined;
-            this.holdOrSwap(swap);
-        }, MARQUEE_REST_MILLISECONDS);
-    }
-
-    private dropPendingBackdrop(): void {
-        this.cancelRest();
-        this.cancelRest = () => undefined;
-        this.restingBackdrop = undefined;
-        this.heldBackdrop = undefined;
-    }
-
-    private backdropPending(): boolean {
-        return this.restingBackdrop !== undefined || this.heldBackdrop !== undefined;
-    }
-
-    /** updateBackdropIfReady: while a row scroll holds the backdrop, keep the swap for the hold cap. */
-    private holdOrSwap(swap: () => void): void {
-        if (this.rowScrolling) { this.heldBackdrop = swap; return; }
-        this.heldBackdrop = undefined;
-        swap();
-    }
-
-    /**
-     * restForRowChange (TVFocusMarquee.swift:818-826): restart the hold cap, start the detail read without the rest,
-     * and hold the swap.
-     */
-    private restForRowChange(swap: () => void): void {
-        this.armHoldCap();
-        this.rowChangeRead();
-        this.holdOrSwap(swap);
-    }
-
-    /**
-     * armBackdropHoldCap (TVFocusMarquee.swift:914-925). Home's band is tvOS's native ScrollView
-     * (TVSkylineSectionFeed.swift:159-178), whose scroll phase stays non-idle for over a second after one move
-     * (SiloTheme.swift:305-309), so Apple's swap always lands at this cap. Tizen releases at the cap as well, not when
-     * its own shorter scroll settles.
-     */
-    private armHoldCap(): void {
-        this.cancelHoldCap();
-        this.cancelHoldCap = this.clock.schedule(() => {
-            this.cancelHoldCap = () => undefined;
-            if (!this.rowScrolling) return;
-            this.rowScrolling = false;
-            const swap = this.heldBackdrop;
-            this.heldBackdrop = undefined;
-            swap?.();
-        }, MARQUEE_BACKDROP_HOLD_CAP_MILLISECONDS);
-    }
-
-    /** setBackdropDeferred(true) (TVFocusMarquee.swift:893-904): the row band started scrolling. */
-    private readonly onRowScrollStart = (): void => {
-        this.rowScrolling = true;
-        const swap = this.restingBackdrop;
-        if (swap === undefined) { this.armHoldCap(); return; }
-        this.dropPendingBackdrop();
-        this.restForRowChange(swap);
-    };
-
-    /** TVFocusMarquee.suspend: leaving drops every pending swap and any hold an unfinished scroll left. */
-    private suspendBackdrop(): void {
-        this.dropPendingBackdrop();
-        this.rowScrolling = false;
-        this.cancelHoldCap();
-    }
-
-    /**
-     * TVSkylineBackdrop over TVRootHeroBackdrop (TVSkylineSectionFeed.swift:370-380, TVRootHeroBackdrop.swift:156-205):
-     * the same artwork stays put; new artwork fades in over the old with easeInOut(0.24), except the first. The art is
-     * AsyncImageView's default `.surface`: the backdrop ThumbHash until the image decodes (TVRootHeroBackdrop.swift:181-186).
-     */
-    private showBackdrop(card: Card, continuing: boolean, animate: boolean, retryFailed = true): void {
-        const settings = this.spoilers();
-        const enrichment = this.heroEnrichment(card, continuing);
-        const detailArt = enrichment.artwork;
-        const seriesArt = marqueeUsesSeriesArt(card, settings);
-        const sectionUrl = hidesMarqueeBackdrop(card, settings) ? undefined : artworkUrl(seriesArt ? card.seriesBackdropUrl : card.backdropUrl, this.baseUrl);
-        const sectionBackdrop: HeroArtwork | undefined = sectionUrl === undefined ? undefined : { url: sectionUrl, thumbhash: seriesArt ? undefined : card.backdropThumbhash };
-
-        const hidesPoster = hidesMarqueePoster(card, settings);
-        const fallbackAspect: CoverAspect | undefined = hidesPoster || card.type === "episode" || card.posterIsEpisodeStill === true
-            ? undefined
-            : card.type === "audiobook"
-                ? "square"
-                : "poster";
-        const fallbackUrl = hidesPoster
-            ? undefined
-            : artworkUrl((fallbackAspect !== undefined ? detailArt?.posterUrl : undefined) ?? card.posterUrl, this.baseUrl);
-        const fallbackThumbhash = hidesPoster
-            ? undefined
-            : (fallbackAspect !== undefined && detailArt?.posterUrl !== undefined ? detailArt.posterThumbhash : card.posterThumbhash);
-        const fallback: HeroArtwork | undefined = fallbackUrl === undefined ? undefined : {
-            url: fallbackUrl,
-            thumbhash: fallbackThumbhash,
-            ...(fallbackAspect === undefined ? {} : { coverAspect: fallbackAspect }),
-        };
-
-        const enrichedUrl = detailArt?.backdropUrl === undefined
-            || hidesMarqueeBackdrop({
-                type: card.type,
-                seriesBackdropUrl: undefined,
-                ...(card.played === undefined ? {} : { played: card.played }),
-                ...(card.positionSeconds === undefined ? {} : { positionSeconds: card.positionSeconds }),
-                ...(detailArt.backdropIsEpisodeStill === undefined ? {} : { backdropIsEpisodeStill: detailArt.backdropIsEpisodeStill }),
-            }, settings)
-            ? undefined
-            : artworkUrl(detailArt.backdropUrl, this.baseUrl);
-        const enrichedBackdrop: HeroArtwork | undefined = enrichedUrl === undefined ? undefined : { url: enrichedUrl, thumbhash: detailArt?.backdropThumbhash };
-
-        const resolved = resolveHeroArtwork({
-            sectionBackdrop,
-            fallback,
-            prefersEnrichedBackdrop: (card.type === "episode" && !seriesArt) || sectionBackdrop === undefined,
-            canLoadEnrichment: enrichment.canLoad,
-            enrichmentState: enrichment.state,
-            enrichedBackdrop,
-        });
-        const background = resolved?.url;
-        const thumbhash = resolved?.thumbhash;
-        const coverAspect = resolved?.coverAspect;
-
-        // The direction is part of what is drawn: the placeholder bitmap fades toward the text side.
-        const key = JSON.stringify([this.sharedScene, background ?? null, thumbhash ?? null, coverAspect ?? null, documentIsRightToLeft()]);
-        // A failed image is not kept across previews, but in-place detail/repaint updates only swap when the resolved artwork changes.
-        if (key === this.artKey && (!retryFailed || this.art?.dataset.failed === undefined)) return;
-        const layer = el("div", "skyline-marquee-art");
-        layer.setAttribute("aria-hidden", "true");
-        const outgoing = this.art;
-        const fade = animate && this.artShown && outgoing !== undefined;
-        this.topScrim.hidden = background === undefined || !this.sharedScene;
-        if (background !== undefined && this.sharedScene) {
-            const sink: WashSink = (tints, sampled, options) => {
-                if (!sampled) this.wash.show(tints, fade, options);
-                else if (this.art === layer) this.wash.update(tints, options);
-            };
-            // The cached or ThumbHash tint comes with the swap and fades in; the tint sampled from the image replaces it as it lands, if this is still the backdrop shown.
-            layer.appendChild(coverAspect === undefined
-                ? heroBackdrop(background, thumbhash, this.tints, false, true, sink)
-                : heroCover(background, thumbhash, coverAspect, this.tints, sink));
-        } else {
-            this.wash.show(undefined, fade);
-        }
-        if (background !== undefined && !this.sharedScene) {
-            const image = el("img", "skyline-backdrop");
-            image.alt = "";
-            image.referrerPolicy = "no-referrer";
-            image.src = background;
-            image.addEventListener("error", () => image.remove());
-            layer.append(image, el("div", "skyline-scrim"));
-        }
-        layer.querySelector("img.skyline-backdrop, img.skyline-cover-image")?.addEventListener("error", () => { layer.dataset.failed = ""; });
-        for (const old of Array.from(this.marquee.querySelectorAll(".skyline-marquee-art"))) old.classList.add("skyline-outgoing");
-        if (outgoing === undefined) this.marquee.prepend(layer);
-        else outgoing.after(layer);
-        this.art = layer;
-        this.artKey = key;
-        this.cancelFade();
-        this.cancelFade = () => undefined;
-        if (background !== undefined) this.artShown = true;
-        const clear = (): void => {
-            for (const old of Array.from(this.marquee.querySelectorAll(".skyline-marquee-art"))) {
-                if (old === layer) continue;
-                // Clearing src stops a backdrop a rolled-past card is still downloading, and its main-thread tint decode on load.
-                for (const image of Array.from(old.querySelectorAll("img"))) image.removeAttribute("src");
-                old.remove();
-            }
-        };
-        if (!fade) { clear(); return; }
-        // An empty layer has nothing to fade in, so the outgoing art fades out instead.
-        if (layer.childElementCount > 0) layer.classList.add("skyline-art-enter");
-        else outgoing.classList.add("skyline-art-leave");
-        this.cancelFade = this.clock.schedule(clear, MARQUEE_CROSSFADE_MILLISECONDS);
     }
 
     /** Featured cards in auto mode only, after the card has held the marquee. Rolling focus never reaches this. */
@@ -894,64 +653,15 @@ export class Skyline {
     }
 
     /**
-     * TVMainTabView.anchoredPanel (silo-apple 7e478b2 `tvOS/Navigation/TVMainTabView.swift:622-633`): a closing panel
-     * fades and shrinks to 0.96 toward its anchor over easeOut(0.12); the sign-out confirmation fades over easeOut(0.2)
-     * (`Components/AccountRemovalConfirmation.swift:31,34`). Reduce Motion snaps it away.
+     * Tizen divergence (docs/parity-decisions.md): a closing panel goes at once. Apple's 0.96 shrink and fade
+     * (TVMainTabView.swift:622-633) drew full copies of the panels on a CPU-raster TV.
      */
-    private leave(): void {
-        if (!this.visible || this.selector.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        const panel = this.selector.getBoundingClientRect();
-        // The live order, scrim first: copies share z-index 6, so their order is their stacking.
-        const live = [this.scrim, this.selector, this.flyout].filter(node => !node.hidden);
-        const ghosts = live.map(node => {
-            const ghost = node.cloneNode(true) as HTMLElement;
-            // The copy keeps its look but answers to none of the live panel's names, ids or focus keys.
-            for (const part of [ghost, ...Array.from(ghost.querySelectorAll<HTMLElement>("*"))]) {
-                part.removeAttribute("id");
-                part.removeAttribute("data-focus");
-            }
-            ghost.classList.replace("skyline-selector", "skyline-selector-leaving");
-            ghost.classList.replace("skyline-flyout", "skyline-flyout-leaving");
-            ghost.classList.replace("skyline-dropdown-scrim", "skyline-dropdown-scrim-leaving");
-            ghost.classList.add("skyline-panel-leaving");
-            if (node === this.flyout) {
-                // One scale for the whole cascade: the flyout shrinks toward the same anchor point as level 1.
-                const flyout = node.getBoundingClientRect();
-                ghost.style.transformOrigin = `${panel.left + this.panelOrigin - flyout.left}px ${panel.top - flyout.top}px`;
-            }
-            return ghost;
-        });
-        this.leaving.append(...ghosts);
-        // cloneNode drops scroll state: a scrolled library list fades from the rows on screen.
-        ghosts.forEach((ghost, index) => {
-            ghost.scrollTop = live[index]?.scrollTop ?? 0;
-            const list = ghost.querySelector<HTMLElement>(".skyline-menu-list");
-            if (list !== null) list.scrollTop = live[index]?.querySelector(".skyline-menu-list")?.scrollTop ?? 0;
-        });
-        const timer = window.setTimeout(() => { for (const ghost of ghosts) ghost.remove(); }, PANEL_LEAVE_MILLISECONDS);
-        this.clearLeaving = () => {
-            window.clearTimeout(timer);
-            this.leaving.replaceChildren();
-        };
-    }
-
-    /** `panelTransitionAnchorX` (TVMainTabView.swift:683-694): the panel grows from under its anchor's centre, at its top edge. */
-    private anchorOrigin(anchor: HTMLElement | DOMRect, leftPx?: number, widthPx?: number): void {
-        const rect = anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : anchor;
-        // offsetLeft is the untransformed position, so the 0.96 start frame does not skew it.
-        const panelLeft = leftPx ?? this.selector.offsetLeft;
-        const panelWidth = widthPx ?? this.selector.offsetWidth;
-        this.panelOrigin = Math.min(Math.max(rect.left + rect.width / 2 - panelLeft, 0), panelWidth);
-        this.selector.style.transformOrigin = `${this.panelOrigin}px 0px`;
-    }
-
-    private close(fade = true): void {
+    private close(): void {
         if (this.selector.hidden && this.flyout.hidden && this.scrim.hidden && this.panelAnchor === undefined && !this.profileOpen && !this.confirmation && this.panel.length === 0) {
             this.cancelDwell();
             this.cancelFlyout();
             return;
         }
-        if (fade) this.leave();
         this.cancelDwell();
         this.cancelFlyout();
         this.flyout.hidden = true;
@@ -966,7 +676,6 @@ export class Skyline {
         this.selector.removeAttribute("data-menu-kind");
         this.selector.setAttribute("role", "menu");
         this.selector.style.top = "";
-        this.selector.style.transformOrigin = "";
         this.profileOpen = false;
         this.selector.hidden = true;
         this.scrim.hidden = true;
@@ -1026,9 +735,6 @@ export class Skyline {
                 queueMicrotask(() => { if (this.visible && this.selector.hidden) this.refresh(); });
             }
             return;
-        }
-        for (const tab of this.items) {
-            if (tab.element.hasAttribute("data-selection-motion")) tab.element.removeAttribute("data-selection-motion");
         }
         const dismissed = !this.selector.hidden;
         this.close();
@@ -1122,8 +828,6 @@ export class Skyline {
         this.renderPanel();
         this.selector.style.left = `${leftPx}px`;
         this.selector.style.right = "auto";
-        // `.skyline-selector` has width 460px + 14px padding (488px) except `for_you` which sets `box-sizing: border-box` (460px).
-        this.anchorOrigin(anchor, leftPx, item.key === "for_you" ? 460 : 488);
         this.selector.setAttribute("aria-label", spoken);
         this.selector.hidden = false;
         this.updateChrome();
@@ -1202,13 +906,11 @@ export class Skyline {
     destroy(): void {
         this.hide();
         this.cancelTranslation();
-        this.cancelFade();
         this.scroll.stop();
         this.container.removeEventListener("focusin", this.onFocus);
         this.container.removeEventListener("keydown", this.onKey, true);
         this.scopes.clear();
     }
-    private cancelFade = (): void => undefined;
 
     /** The marquee the dwell was armed for is still the one on screen. */
     private marqueeOnScreen(): boolean {
@@ -1232,7 +934,7 @@ export class Skyline {
             return;
         }
         const held = preserveKey !== undefined && heldSelect()?.element === document.activeElement ? heldSelect() : undefined;
-        this.close(fade);
+        this.close();
         this.profileOpen = true;
         this.panelAnchor = "profiles";
         this.selector.setAttribute("data-menu-kind", "profile");
@@ -1282,16 +984,11 @@ export class Skyline {
         labels.append(el("div", "skyline-profile-title", this.profiles.name), el("div", "skyline-profile-server", (this.profiles.serverName?.() ?? new URL(this.baseUrl).host).toUpperCase()));
         header.append(profileMenuAvatar(this.profiles.name, this.avatarReference, this.avatarText, this.baseUrl, 44), labels);
         replaceNodes(this.selector, [header, ...above.map(item => item.element), el("div", "skyline-menu-divider"), ...below.map(item => item.element)]);
-        // Read avatar bounds before showing the panel so `anchorOrigin` avoids a forced layout read.
-        const profileAnchor = this.items.find(item => item.key === "profiles")?.element;
-        const avatarRect = profileAnchor?.getBoundingClientRect();
         // The profile button ends the bar, which is the left edge in a right-to-left layout.
         const rightToLeft = documentIsRightToLeft();
-        const profileLeftPx = rightToLeft ? 88 : Math.round((window.innerWidth || 1920) - 88 - 460);
         this.selector.style.left = rightToLeft ? "88px" : "auto";
         this.selector.style.right = rightToLeft ? "auto" : "88px";
         this.selector.hidden = false;
-        this.anchorOrigin(avatarRect ?? this.selector, avatarRect !== undefined ? profileLeftPx : undefined, 460);
         this.scrim.hidden = true;
         this.updateChrome();
         this.refresh(preserveKey === undefined ? undefined : { zone: "selector", key: preserveKey });

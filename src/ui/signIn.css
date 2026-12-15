@@ -1,3 +1,4 @@
+/* Tizen divergence (docs/parity-decisions.md): only loading spinners and the wrong-entry shake move here; focus switches at once. */
 /* Native sign-in and profile screens, 1920x1080, Chromium 108. */
 
 .signin {
@@ -6,7 +7,6 @@
     height: 1080px;
     padding: 56px 88px 88px;
     overflow-y: auto;
-    scroll-behavior: smooth;
     background: var(--silo-background);
     color: var(--silo-text);
     font-family: var(--silo-font);
@@ -22,9 +22,6 @@
     max-width: 1744px;
 }
 
-.signin-screen-enter {
-    animation: silo-page-enter var(--silo-page) ease-out;
-}
 
 /* The Auger lockup, sized as SiloWordmarkView(width: 150): 150 wide in a 64-high row, contained. */
 .signin-wordmark {
@@ -76,7 +73,6 @@
     color: var(--silo-text);
     font: inherit;
     font-size: 36px;
-    transition: border-color var(--silo-fast) ease-out;
 }
 
 .signin-actions {
@@ -95,7 +91,6 @@
     font: inherit;
     font-size: 23px;
     font-weight: 600;
-    transition: background-color var(--silo-fast) ease-out, color var(--silo-fast) ease-out, border-color var(--silo-fast) ease-out;
 }
 
 .signin-input:focus {
@@ -117,7 +112,7 @@
    sign-in code is generic monospace, as MarqueeCodeTiles is monospaced. */
 
 /* MarqueeBackdrop (marqueeBackdrop.ts): one layer behind every sign-in screen, kept across them.
-   The light is drawn into a small canvas the compositor scales up; the tint fades in 0.6 s; the grain
+   The still light is drawn into a small canvas the compositor scales up; the tint switches on at once; the grain
    is the source's 96-pixel tile at 48 points and 4.5% opacity, unfiltered. */
 .signin.signin-auth {
     padding: 0;
@@ -164,7 +159,6 @@
 
 .marquee-backdrop-tint {
     opacity: 0;
-    transition: opacity 600ms ease-in-out;
 }
 
 .marquee-backdrop-tint-on {
@@ -455,7 +449,6 @@
     color: rgba(237, 237, 237, 0.4);
     font-size: calc(30px * var(--silo-sf-cap-scale));
     font-weight: 400;
-    transition: transform var(--silo-fast) ease-out, background-color var(--silo-fast) ease-out;
 }
 
 .marquee-field .marquee-icon {
@@ -525,13 +518,8 @@
 [data-screen="needs-setup"] .marquee-error {
     width: 900px;
     margin: 20px 0 0;
-    animation: needs-setup-error 0.2s ease-in-out;
 }
 
-@keyframes needs-setup-error {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
 
 .marquee-error .marquee-icon {
     flex: none;
@@ -566,7 +554,6 @@
     font-size: calc(29px * var(--silo-sf-cap-scale));
     font-weight: 600;
     white-space: nowrap;
-    transition: transform var(--silo-fast) ease-out, background-color var(--silo-fast) ease-out, color var(--silo-fast) ease-out;
 }
 
 .signin-auth .marquee-plain {
@@ -1012,7 +999,7 @@
 .profile-picker .profile-tile { display: flex; flex-direction: column; align-items: center; width: 240px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .profile-picker .profile-tile:focus { transform: none; border: 0; box-shadow: none; }
 .profile-picker .profile-tile:is(:active, [data-pressed]) { opacity: .8; }
-.profile-face { display: block; position: relative; isolation: isolate; width: 220px; height: 220px; transition: transform .32s ease-out, box-shadow .32s ease-out; border-radius: 50%; }
+.profile-face { display: block; position: relative; isolation: isolate; width: 220px; height: 220px; border-radius: 50%; }
 .profile-face::after { content: ""; position: absolute; z-index: -1; inset: -12px; border: 6px solid #ededed; border-radius: 50%; opacity: 0; }
 .profile-tile:focus .profile-face { transform: scale(1.12); box-shadow: 0 20px 30px rgba(0,0,0,.6); }
 .profile-tile:focus .profile-face::after { opacity: 1; }
@@ -1021,15 +1008,15 @@
 .profile-avatar-text .navigation-avatar-fallback { font-size: 110px; }
 .profile-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .profile-avatar img[hidden], .profile-avatar .navigation-avatar-fallback[hidden] { display: none; }
-.profile-picker .profile-name { margin-top: 26px; width: 240px; font-size: calc(30px * var(--silo-sf-cap-scale)); font-weight: 600; line-height: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(237,237,237,.62); transition: transform .32s ease-out; }
+.profile-picker .profile-name { margin-top: 26px; width: 240px; font-size: calc(30px * var(--silo-sf-cap-scale)); font-weight: 600; line-height: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(237,237,237,.62); }
 .profile-picker .profile-tile:focus .profile-name { transform: translateY(18px); color: #ededed; }
-.profile-remembered { margin-top: 2px; font-size: calc(20px * var(--silo-sf-cap-scale)); font-weight: 400; line-height: 24px; color: rgba(237,237,237,.4); transition: transform .32s ease-out; }
+.profile-remembered { margin-top: 2px; font-size: calc(20px * var(--silo-sf-cap-scale)); font-weight: 400; line-height: 24px; color: rgba(237,237,237,.4); }
 .profile-tile:focus .profile-remembered { transform: translateY(18px); }
 .profile-face .profile-lock { position: absolute; right: -4.48px; bottom: -4.48px; width: 56px; height: 56px; margin: 0; border-radius: 50%; background: #1c1c1e; box-shadow: inset 0 0 0 3.92px #000000; }
 .profile-face .profile-lock::before { content: ""; position: absolute; left: 19px; top: 27px; width: 18px; height: 13px; border: 0; border-radius: 3px; background: rgba(237,237,237,.75); }
 .profile-face .profile-lock::after { content: ""; position: absolute; left: 22px; top: 16px; width: 12px; height: 13px; border: 2.6px solid rgba(237,237,237,.75); border-bottom: 0; border-radius: 6px 6px 0 0; }
 .profile-child { position: absolute; right: -9px; top: -3.6px; height: 36px; padding: 0 13.5px; border-radius: 18px; background: white; color: black; font-size: calc(18px * var(--silo-sf-cap-scale)); line-height: 36px; font-weight: 800; letter-spacing: .4px; }
-.profile-add-circle { display: flex; position: relative; align-items: center; justify-content: center; width: 220px; height: 220px; border: 2px dashed rgba(255,255,255,.25); border-radius: 50%; color: rgba(237,237,237,.4); font-size: calc(66px * var(--silo-sf-cap-scale)); font-weight: 300; line-height: 1; transition: transform .32s ease-out; }
+.profile-add-circle { display: flex; position: relative; align-items: center; justify-content: center; width: 220px; height: 220px; border: 2px dashed rgba(255,255,255,.25); border-radius: 50%; color: rgba(237,237,237,.4); font-size: calc(66px * var(--silo-sf-cap-scale)); font-weight: 300; line-height: 1; }
 .profile-add-circle::after { content: ""; position: absolute; inset: -14px; border: 6px solid #ededed; border-radius: 50%; opacity: 0; }
 .profile-add:focus .profile-add-circle { border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.14); color: #ededed; transform: scale(1.12); }
 .profile-add:focus .profile-add-circle::after { opacity: 1; }
@@ -1042,7 +1029,6 @@
 .profile-pin .pin-cancel { font-weight: 500; }
 .profile-pin .pin-cancel:focus { font-weight: 600; }
 /* MarqueeButtonStyle animates focus on the same spring as the top bar, never pressed opacity. */
-.profile-footer .signin-button { transition: transform 320ms cubic-bezier(.3,.25,.2,1.02), background-color 320ms cubic-bezier(.3,.25,.2,1.02), color 320ms cubic-bezier(.3,.25,.2,1.02), box-shadow 320ms cubic-bezier(.3,.25,.2,1.02); }
 .profile-footer .signin-button:focus { box-shadow: 0 14px 48px rgba(0,0,0,.5); }
 .profile-footer .signin-button:is(:active, [data-pressed]) { opacity: .7; }
 .profile-editor [data-screen="profile-create"], .profile-editor [data-screen="profile-create:alert"] { display: flex; flex-direction: column; width: 1920px; max-width: none; height: 1080px; padding: 60px 80px 0; background: radial-gradient(circle 900px at center, rgba(255,255,255,.06), transparent), var(--silo-background); }
@@ -1065,13 +1051,13 @@
 .profile-create-switch-detail { margin: 6px 0 0; font-size: calc(16px * var(--silo-sf-cap-scale)); line-height: 22px; font-weight: 400; color: rgba(255,255,255,.55); }
 .profile-create-subheading { margin: 10px 0 8px; font-size: calc(22px * var(--silo-sf-cap-scale)); line-height: 27px; font-weight: 400; color: rgba(255,255,255,.55); }
 /* SiloPrimaryButtonStyle: focus springs; only the press fades over fastDuration. */
-.profile-editor [data-focus="create-submit"] { font-size: calc(28px * var(--silo-sf-cap-scale)); font-weight: 600; background: rgba(237,237,237,.72); color: #000; transition: opacity var(--silo-fast) ease-in-out, transform 320ms cubic-bezier(.3,.25,.2,1.02), background-color 320ms cubic-bezier(.3,.25,.2,1.02), box-shadow 320ms cubic-bezier(.3,.25,.2,1.02), border-color 320ms cubic-bezier(.3,.25,.2,1.02); }
+.profile-editor [data-focus="create-submit"] { font-size: calc(28px * var(--silo-sf-cap-scale)); font-weight: 600; background: rgba(237,237,237,.72); color: #000; }
 .profile-editor [data-focus="create-submit"][aria-disabled="true"] { opacity: .45; }
 .profile-editor [data-focus="create-submit"]:focus { transform: scale(1.055); background: #ededed; border-color: #fff; box-shadow: 0 0 6px 6px rgba(255,255,255,.36), 0 8px 48px rgba(237,237,237,.48); }
 .profile-editor [data-focus="create-submit"][aria-disabled="true"]:focus { opacity: .65; }
 .profile-editor [data-focus="create-submit"]:is(:active, [data-pressed]) { opacity: .8; }
 /* GhostChipButtonStyle keeps its focus scale even with Reduce Motion; pressing only dims it. */
-.profile-editor :is([data-focus="create-header-cancel"], [data-focus="shuffle-avatars"], [data-focus="libraries-retry"]) { background: rgba(255,255,255,.08); color: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.22); transition: transform var(--silo-fast) ease-out, background-color var(--silo-fast) ease-out, color var(--silo-fast) ease-out, border-color var(--silo-fast) ease-out; }
+.profile-editor :is([data-focus="create-header-cancel"], [data-focus="shuffle-avatars"], [data-focus="libraries-retry"]) { background: rgba(255,255,255,.08); color: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.22); }
 .profile-editor :is([data-focus="create-header-cancel"], [data-focus="shuffle-avatars"], [data-focus="libraries-retry"]):focus { transform: scale(1.04); background: #fff; color: #000; border-color: transparent; }
 .profile-editor :is([data-focus="create-header-cancel"], [data-focus="shuffle-avatars"], [data-focus="libraries-retry"]):is(:active, [data-pressed]) { opacity: .75; }
 .profile-editor .signin-input { font-size: calc(26px * var(--silo-sf-cap-scale)); font-weight: 400; }
@@ -1086,7 +1072,7 @@
 .profile-style-row .signin-button { min-width: 0; width: auto; margin: 0; padding: 14px 18px; font-size: calc(18px * var(--silo-sf-cap-scale)); line-height: 24px; font-weight: 500; }
 .profile-style-row [aria-pressed="true"] { background: rgba(255,255,255,.2); }
 .profile-preset-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
-.profile-preset { display: flex; align-items: center; justify-content: center; height: 96px; border: 2px solid rgba(255,255,255,.12); border-radius: 18px; background: rgba(255,255,255,.04); padding: 2px; font-size: 0; transition: transform var(--silo-fast) ease-out; }
+.profile-preset { display: flex; align-items: center; justify-content: center; height: 96px; border: 2px solid rgba(255,255,255,.12); border-radius: 18px; background: rgba(255,255,255,.04); padding: 2px; font-size: 0; }
 .profile-preset .profile-avatar { width: 88px; height: 88px; border: 0; border-radius: 12px; }
 .profile-preset .navigation-avatar-fallback { font-size: 48px; }
 .profile-preset:focus, .profile-preset[aria-pressed="true"] { border-color: white; outline: none; }
@@ -1115,7 +1101,7 @@
 .pin-status .marquee-spinner { margin: 0; }
 .pin-pad { display: grid; grid-template-columns: repeat(3, 100px); grid-auto-rows: 100px; gap: 20px 24px; margin-top: 30px; }
 .pin-key-blank { width: 100px; height: 100px; }
-.pin-key { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 100px; height: 100px; padding: 0; border: 1px solid rgba(255,255,255,.1); border-radius: 50%; background: rgba(255,255,255,.13); color: #ededed; font: inherit; transition: transform var(--silo-fast) ease-out, background-color var(--silo-fast) ease-out, color var(--silo-fast) ease-out, border-color var(--silo-fast) ease-out; }
+.pin-key { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 100px; height: 100px; padding: 0; border: 1px solid rgba(255,255,255,.1); border-radius: 50%; background: rgba(255,255,255,.13); color: #ededed; font: inherit; }
 .pin-key:focus { outline: none; border-color: transparent; background: #ededed; color: #000000; transform: scale(1.08); }
 /* PINEntryView.swift:355: a held key drops to 0.75 opacity. */
 .pin-key:is(:active, [data-pressed]) { opacity: .75; }
@@ -1124,11 +1110,8 @@
 .pin-key-delete { width: 38px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.8px; stroke-linecap: round; stroke-linejoin: round; }
 .profile-pin .pin-cancel { margin-top: 30px; }
 @media (prefers-reduced-motion: reduce) {
-    .profile-face, .profile-add-circle, .profile-preset { transition: none; }
-    .profile-footer .signin-button, .profile-editor .signin-button { transition: none; }
     .profile-editor [data-focus="create-submit"]:focus, .profile-preset:focus { transform: none; }
     .profile-tile:focus .profile-face, .profile-add:focus .profile-add-circle, .profile-footer .signin-button:focus, .profile-pin .pin-cancel:focus, .pin-key:focus { transform: none; }
-    .profile-picker .profile-name, .profile-remembered { transition: none; }
 }
 
 .profile-tile {
@@ -1142,7 +1125,6 @@
     color: var(--silo-text);
     font: inherit;
     text-align: center;
-    transition: transform var(--silo-fast) ease-out, border-color var(--silo-fast) ease-out;
 }
 
 .profile-tile:focus {
@@ -1173,10 +1155,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .signin {
-        scroll-behavior: auto;
-    }
-
     .signin-shake,
     .marquee-spinner {
         animation: none;

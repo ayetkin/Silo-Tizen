@@ -147,8 +147,7 @@ test("in Arabic the hub is mirrored: its rail reads from the right and Left walk
         assert.equal(await tv.focused(), "movie:949", "Right returns");
         const copy = await tv.page.evaluate(() => document.querySelector(".requests-preview .requests-hero-copy")?.getBoundingClientRect());
         assert.ok(copy !== undefined && copy.left > 1920 - copy.right - 1, `the preview's text sits on the right: ${JSON.stringify(copy)}`);
-        const art = await tv.page.locator(".requests-preview .skyline-art-frame").evaluate(frame => { const box = frame.getBoundingClientRect(); return { left: box.left, right: box.right }; });
-        assert.ok(art.left < 1920 - art.right, `the artwork leans to the left edge: ${JSON.stringify(art)}`);
+        assert.equal(await tv.page.locator(".requests-preview .skyline-art-frame").count(), 0, "the hub preview draws no backdrop (Tizen divergence)");
     });
 });
 

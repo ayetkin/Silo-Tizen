@@ -25,7 +25,7 @@ for (const reduced of [false, true]) {
             const tile = key.startsWith("profile:") || key === "add-profile";
             await assertSelectLook(tv, key, { focusScale: reduced ? 1 : tile ? 1.12 : 1.06,
                 heldScale: reduced ? 1 : tile ? 1.12 : 1.06, opacity: tile ? 0.8 : 0.7,
-                focusMs: reduced ? 0 : 320, ...(tile ? { face: key === "add-profile" ? ".profile-add-circle" : ".profile-face" } : {}) });
+                ...(tile ? { face: key === "add-profile" ? ".profile-add-circle" : ".profile-face" } : {}) });
             if (key === "profile:p-kid") await screenIs(tv, "pin");
             if (key === "add-profile") await screenIs(tv, "profile-create");
             if (key === "signout") await screenIs(tv, "profiles:signout");
@@ -52,8 +52,7 @@ for (const reduced of [false, true]) {
             const avatar = await tv.page.locator('[data-focus="preset:0"] img').getAttribute("src");
             const libraryReads = tv.fake.paths().filter(path => path === "GET /user/libraries").length;
             await assertSelectLook(tv, key, { focusScale: primary ? reduced ? 1 : 1.055 : 1.04,
-                heldScale: primary ? reduced ? 1 : 1.055 : 1.04, opacity: primary ? 0.8 : 0.75,
-                focusMs: reduced ? 0 : primary ? 320 : 120, pressMs: primary && !reduced ? 120 : 0 });
+                heldScale: primary ? reduced ? 1 : 1.055 : 1.04, opacity: primary ? 0.8 : 0.75 });
             if (key.includes("cancel")) await screenIs(tv, "profiles");
             if (primary) {
                 await screenIs(tv, "profile-create:alert");

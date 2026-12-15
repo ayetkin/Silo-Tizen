@@ -68,7 +68,7 @@ test("an entered library dropdown keeps its anchor selected and the page undimme
     } finally { await tv.page.context().close(); }
 });
 
-test("the structural snapshot retains viewport and shelf scroll without per-card style reads", async () => {
+test("a route change draws no outgoing snapshot and reads no card styles", async () => {
     const tv = await openTv(browser, { app: "browse" });
     try {
         const catalog = new FakeCatalog(120);
@@ -78,26 +78,16 @@ test("the structural snapshot retains viewport and shelf scroll without per-card
         await start(tv, false, catalog);
         const held = tv.fake.hold("/library/12/sections", true);
         const snapshot = await tv.page.evaluate(() => {
-            const viewport = document.querySelector<HTMLElement>(".browse .skyline-content");
-            const shelf = document.querySelector<HTMLElement>(".browse .browse-row");
-            if (viewport === null || shelf === null) throw new Error("missing populated Home");
-            viewport.scrollTop = 180;
-            shelf.scrollLeft = 720;
-            const expected = { top: viewport.scrollTop, left: shelf.scrollLeft };
             const computed = window.getComputedStyle;
             let reads = 0;
             window.getComputedStyle = (node, pseudo) => { reads++; return computed(node, pseudo); };
             try {
                 document.querySelector<HTMLButtonElement>('[data-focus="movies"]')?.click();
-                const layer = document.querySelector(".skyline-route-outgoing");
-                return { expected, actual: { top: layer?.querySelector(".skyline-content")?.scrollTop, left: layer?.querySelector(".browse-row")?.scrollLeft }, cards: layer?.querySelectorAll(".browse-card").length, reads, focus: document.activeElement?.getAttribute("data-focus") };
+                return { layers: document.querySelectorAll(".skyline-route-outgoing, .skyline-content-drift, .skyline-content-enter").length, reads, focus: document.activeElement?.getAttribute("data-focus") };
             } finally { window.getComputedStyle = computed; }
         });
-        assert.deepEqual(snapshot.actual, snapshot.expected);
-        assert.ok(snapshot.expected.top > 0 && snapshot.expected.left > 0);
-        assert.equal(snapshot.cards, 126, "120 media cards and six Explore all cards survive the snapshot");
-        assert.equal(snapshot.reads, 0);
-        assert.equal(snapshot.focus, "library-page", "the loading page takes focus from the bar (TVLibraryBrowseView.swift:46-53)");
+        // Tizen divergence (docs/parity-decisions.md "No motion"): the route swaps at once with no outgoing clone.
+        assert.deepEqual(snapshot, { layers: 0, reads: 0, focus: "library-page" }, "the loading page takes focus from the bar (TVLibraryBrowseView.swift:46-53)");
         held.release();
         await ready(tv, "library:12");
     } finally { await tv.page.context().close(); }
@@ -171,7 +161,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         } finally { await tv.page.context().close(); }
     });
 
-    test(`deliberate library modes crossfade once while loading answers keep chrome focus (${reducedMotion})`, async () => {
+    test(`deliberate library modes switch at once while loading answers keep chrome focus (${reducedMotion})`, async () => {
         const tv = await openTv(browser, { app: "browse" });
         try {
             await tv.page.emulateMedia({ reducedMotion });
@@ -183,22 +173,13 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
             await selectLibraryMode(tv, "Collections");
             // TVLibraryCollectionsView.swift:151-157: the loading area takes page focus.
             assert.equal(await tv.focused(), "library-page");
-            const layers = reducedMotion === "reduce" ? 0 : 1;
-            assert.equal(await tv.page.locator(".skyline-route-outgoing").count(), layers, "same-name library mode must animate its deliberate switch");
-            assert.equal(await tv.page.locator(".skyline-content-drift").count() > 0, reducedMotion !== "reduce");
-            if (reducedMotion !== "reduce") {
-                const animation = await tv.page.locator(".skyline-content-drift").first().evaluate(node => {
-                    const effect = node.getAnimations()[0]?.effect;
-                    return effect instanceof KeyframeEffect ? { duration: effect.getTiming().duration, frames: effect.getKeyframes().map(frame => ({ opacity: frame.opacity, transform: frame.transform })) } : undefined;
-                });
-                assert.deepEqual(animation, { duration: 200, frames: [{ opacity: "0", transform: "translateY(12px)" }, { opacity: "1", transform: "translateY(0px)" }] });
-            }
+            assert.equal(await tv.page.locator(".skyline-route-outgoing, .skyline-content-drift, .skyline-content-enter").count(), 0, "a deliberate library mode switches at once");
             await keys(tv, 38);
-            assert.equal(await tv.focused(), "movies", "Up restores the current root before the transition completes");
+            assert.equal(await tv.focused(), "movies", "Up restores the current root while the mode loads");
             await keys(tv, 39);
             assert.equal(await tv.focused(), "series", "Right follows the displayed bar order");
             await keys(tv, 37);
-            assert.equal(await tv.focused(), "movies", "input works before the transition completes");
+            assert.equal(await tv.focused(), "movies", "input works while the mode loads");
             await tv.jump(1000);
             assert.equal(await tv.focused(), "movies");
             held.release();
@@ -253,15 +234,14 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
             await tv.page.keyboard.press("Enter");
             await ready(tv, "library:15");
             assert.equal(tv.fake.requests.length, cachedReads, "cached scope switch starts no request");
-            assert.equal(await tv.page.locator(".skyline-route-outgoing").count(), reducedMotion === "reduce" ? 0 : 1);
-            assert.equal(await tv.page.locator(".skyline-content-drift").count() > 0, reducedMotion !== "reduce");
+            assert.equal(await tv.page.locator(".skyline-route-outgoing, .skyline-content-drift, .skyline-content-enter").count(), 0, "a cached scope switch draws no transition");
             await keys(tv, 38, 39);
             assert.ok(await tv.focused(), "remote focus survives an in-progress scope switch");
             assert.deepEqual(tv.console, []);
         } finally { await tv.page.context().close(); }
     });
 
-    test(`rapid library modes keep one inert snapshot and destroy clears motion work (${reducedMotion})`, async () => {
+    test(`rapid library modes leave no snapshot and destroy clears pending work (${reducedMotion})`, async () => {
         const tv = await openTv(browser, { app: "browse" });
         try {
             await tv.page.emulateMedia({ reducedMotion });
@@ -276,11 +256,11 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                 const snapshots = document.querySelectorAll(".skyline-route-outgoing");
                 return { layers: snapshots.length, nested: document.querySelectorAll(".skyline-route-outgoing .skyline-route-outgoing").length, metadata: document.querySelectorAll(".skyline-route-outgoing [id], .skyline-route-outgoing [data-focus], .skyline-route-outgoing [data-section], .skyline-route-outgoing .browse-nav").length, tabbable: Array.from(document.querySelectorAll<HTMLElement>(".skyline-route-outgoing button, .skyline-route-outgoing input")).filter(node => node.tabIndex !== -1).length };
             });
-            assert.deepEqual(state, { layers: reducedMotion === "reduce" ? 0 : 1, nested: 0, metadata: 0, tabbable: 0 });
+            assert.deepEqual(state, { layers: 0, nested: 0, metadata: 0, tabbable: 0 });
             await ready(tv, "library:12");
             const reads = tv.fake.requests.length;
             await keys(tv, 39, 37);
-            assert.equal(tv.fake.requests.length, reads, "focus movement during motion makes no request");
+            assert.equal(tv.fake.requests.length, reads, "focus movement makes no request");
             const pending = await tv.page.evaluate(() => {
                 const timers = new Set<number>();
                 const frames = new Set<number>();

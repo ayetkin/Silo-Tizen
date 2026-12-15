@@ -31,14 +31,11 @@ interface HomeOptions {
     readonly holdLanguage?: boolean;
     /** Offers Switch Server in the profile menu. */
     readonly switchServer?: boolean;
-    /** Gives every title a backdrop, so Home's marquee draws artwork. */
-    readonly backdrops?: boolean;
 }
 
 async function withHome(options: HomeOptions, body: (tv: Tv, releaseLanguage: () => void) => Promise<void>): Promise<void> {
     const tv = await openTv(browser, { app: "browse" });
     const catalog = new FakeHome();
-    if (options.backdrops === true) for (const [id, title] of [...catalog.titles]) catalog.titles.set(id, { ...title, backdrop: `/art/bd-${encodeURIComponent(id)}.svg` });
     tv.fake.catalog = catalog;
     let held: { release(): void }[] = [];
     const settings = new FakeSettings(tv.fake);
@@ -453,28 +450,6 @@ for (const [language, options] of [["ar", { stored: "ar" }], ["en", {}]] as cons
     });
 }
 
-test("a language answer that turns the page right to left redraws the backdrop already shown, so its placeholder fades toward the text", async () => {
-    await withHome({ cached: "en", stored: "ar", holdLanguage: true, backdrops: true }, async (tv, releaseLanguage) => {
-        const art = ".skyline-marquee-art:not(.skyline-outgoing)";
-        await tv.eventually(async () => await tv.page.locator(`${art} .skyline-art-frame`).getAttribute("data-art") === "loaded", "the backdrop shown while the language answer is out");
-        // The placeholder bitmap is opaque on the text side.
-        const textSide = (): Promise<string> => tv.page.locator(`${art} canvas.hero-art-bitmap`).evaluate(node => {
-            const canvas = node as HTMLCanvasElement;
-            const copy = document.createElement("canvas");
-            copy.width = canvas.width;
-            copy.height = canvas.height;
-            const reader = copy.getContext("2d", { willReadFrequently: true });
-            reader?.drawImage(canvas, 0, 0);
-            const alpha = (x: number): number => reader?.getImageData(x, Math.floor(canvas.height / 2), 1, 1).data[3] ?? -1;
-            return alpha(2) > 235 ? "left" : alpha(canvas.width - 3) > 235 ? "right" : "none";
-        });
-        assert.equal(await textSide(), "right");
-        releaseLanguage();
-        await waitForDirection(tv, "rtl");
-        await tv.eventually(async () => await textSide() === "left", "the backdrop's placeholder is drawn again for the mirrored page");
-    });
-});
-
 test("in Arabic every layer of the hero artwork fades toward the text, which is on the right, and in English toward the left", async () => {
     await withHome({ stored: "ar" }, async tv => {
         await waitForDirection(tv, "rtl");
@@ -552,25 +527,6 @@ test("the sign-in and profile screens (Add Profile among them) are marked lang=e
         const langs = await tv.page.evaluate(() => Array.from(document.querySelectorAll("section.signin-screen")).map(node => node.getAttribute("lang")));
         assert.ok(langs.length > 0 && langs.every(lang => lang === "en"), JSON.stringify(langs));
     } finally { await tv.page.context().close(); }
-});
-
-test("in Arabic Home's artwork placeholder layers fade toward the text, like its loaded image", async () => {
-    await withHome({ stored: "ar" }, async tv => {
-        await waitForDirection(tv, "rtl");
-        const masks = await tv.page.evaluate(() => {
-            const home = document.querySelector(".skyline-home") as Element;
-            const frame = document.createElement("div");
-            frame.className = "skyline-art-frame hero-art-surface";
-            frame.innerHTML = '<canvas class="hero-art-thumbhash"></canvas><img class="skyline-backdrop" alt=""><div class="hero-art-missing"></div>';
-            home.append(frame);
-            const layers: [string, CSSStyleDeclaration][] = [["frame backing", getComputedStyle(frame, "::before")]];
-            for (const [name, selector] of [["preview", ".hero-art-thumbhash"], ["image", ".skyline-backdrop"], ["missing", ".hero-art-missing"]] as const) layers.push([name, getComputedStyle(frame.querySelector(selector) as Element)]);
-            const result = layers.map(([name, style]) => ({ name, mask: style.maskImage }));
-            frame.remove();
-            return result;
-        });
-        for (const layer of masks) assert.match(layer.mask, /to right/, `${layer.name}: ${layer.mask}`);
-    });
 });
 
 test("in Arabic an aspect-fitted title logo sits against the mirrored marquee's right edge", async () => {

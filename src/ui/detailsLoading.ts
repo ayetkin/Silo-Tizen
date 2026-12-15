@@ -69,7 +69,7 @@ export function detailsLoadingView(route: LoadingRoute, context: Pick<ViewContex
     const hero = el("div", "details-hero details-loading");
     hero.dataset.mediaType = "loading";
     const backdropUrl = artworkUrl(nonEmpty(seed?.backdropUrl), context.baseUrl);
-    const background = heroBackdrop(backdropUrl ?? "", seed?.backdropThumbhash, detailPalette, true, true);
+    const background = heroBackdrop(backdropUrl ?? "", seed?.backdropThumbhash, detailPalette, true);
     const frame = background.querySelector<HTMLElement>(".skyline-art-frame");
     if (frame === null) background.appendChild(el("div", "skyline-art-frame details-loading-art"));
     else if (hidesStill) blurEpisodeStill(frame);

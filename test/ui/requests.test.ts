@@ -200,7 +200,7 @@ test("dense request captions retain the matched native title words", async () =>
         }), `${key} must fit without an ellipsis`);
     } finally { await tv.page.context().close(); }
 });
-test("Requests backdrop leaves shelf headings and captions painted above it", async () => {
+test("Requests hub stays black under its shelf headings and captions, and only the detail page draws the backdrop", async () => {
     const tv = await openTv(browser, { app: "browse" });
     try {
         await tv.page.route("https://image.tmdb.org/**", route => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="1920" height="1080" fill="#111"/></svg>' }));
@@ -208,8 +208,8 @@ test("Requests backdrop leaves shelf headings and captions painted above it", as
         Object.assign(fake.record, { backdrop_path: "/backdrop.svg" });
         await start(tv, fake); await openRequests(tv);
         await button(tv, "request-one").waitFor();
-        await tv.page.locator(".requests-preview img").evaluate(async node => { await (node as HTMLImageElement).decode(); });
-        assert.equal(await tv.page.locator(".requests-preview .skyline-top-scrim").evaluate(node => node.getBoundingClientRect().height), 190, "bright Requests artwork keeps the shared native top-menu scrim");
+        // Tizen divergence (docs/parity-decisions.md "Black browse background"): the hub preview draws no backdrop or scrim.
+        assert.equal(await tv.page.locator(".requests-preview img, .requests-preview .skyline-art-frame, .requests-preview .skyline-top-scrim").count(), 0, "the hub preview draws no artwork");
         for (const selector of [".requests-heading", ".requests-card .browse-card-title"]) {
             const png = await tv.page.locator(selector).first().screenshot({ animations: "disabled" });
             const bright = await tv.page.evaluate(async encoded => {
@@ -222,9 +222,10 @@ test("Requests backdrop leaves shelf headings and captions painted above it", as
                 for (let index = 0; index < pixels.length; index += 4) if ((pixels[index] ?? 0) > 220 && (pixels[index + 1] ?? 0) > 220 && (pixels[index + 2] ?? 0) > 220) count++;
                 return count;
             }, png.toString("base64"));
-            assert.ok(bright > 20, `${selector} must paint readable text above the backdrop (${bright} bright pixels)`);
+            assert.ok(bright > 20, `${selector} must paint readable text (${bright} bright pixels)`);
         }
         await button(tv, "request-one").click(); await view(tv, "request");
+        await tv.page.locator(".requests-detail-hero img").evaluate(async node => { await (node as HTMLImageElement).decode(); });
         const wash = await tv.page.locator(".requests-detail-hero .skyline-tint-wash").evaluate(node => getComputedStyle(node).backgroundImage);
         assert.notEqual(wash, "none", "the detail wash must be accepted by the CSS renderer");
         assert.equal(wash.includes("240.64deg"), false, "Details uses the uniform base rather than the root diagonal");
@@ -2208,7 +2209,8 @@ test("another request cannot be cancelled or removed while one removal is in fli
     } finally { await tv.page.context().close(); }
 });
 
-// TVPillButtonStyle(.compact) at silo-apple dce56e3c (TVDetailActions.swift:737-771): focus 1.025, Select presses to 0.98 of that, easeOut 0.12 s.
+// TVPillButtonStyle(.compact) at silo-apple dce56e3c (TVDetailActions.swift:737-771): focus 1.025, Select presses to 0.98 of that.
+// Tizen divergence (docs/parity-decisions.md "No motion"): the press snaps, so no `animates` is expected.
 for (const reduced of [false, true]) {
     for (const key of ["create", "follow", "cancel"]) {
         test(`Request detail ${key} pill: held Select presses it to 0.98 of its focus scale (reduced motion: ${reduced})`, async () => {
@@ -2221,7 +2223,7 @@ for (const reduced of [false, true]) {
                 await openRequests(tv);
                 await button(tv, key === "cancel" ? "request-one" : "movie:949").click();
                 await button(tv, key).waitFor();
-                await assertPressedLook(tv, button(tv, key), { focusScale: 1.025, heldScale: 1.025 * 0.98, heldOpacity: 1, animates: "scale" }, reduced);
+                await assertPressedLook(tv, button(tv, key), { focusScale: 1.025, heldScale: 1.025 * 0.98, heldOpacity: 1 }, reduced);
             } finally { await tv.page.context().close(); }
         });
     }

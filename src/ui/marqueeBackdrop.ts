@@ -2,13 +2,10 @@
 // of light over black, mirrored on tvOS, a server's clamped accent tint, and fine grain. One instance
 // sits behind every sign-in screen and survives screen changes.
 //
-// Ported exactly: the palettes' source colours and dim amounts, mesh points and their drift, stage
-// values and the 30 fps timeline, the reference-date phase, the tint's alpha, centre and radius, and
-// the grain's generator. Approximated: SwiftUI's MeshGradient interpolation is private, so the mesh is
+// Ported exactly: the palettes' source colours and dim amounts, mesh points, stage values, the tint's
+// alpha, centre and radius, and the grain's generator. Tizen draws the light still (see MarqueeBackdrop). Approximated: SwiftUI's MeshGradient interpolation is private, so the mesh is
 // inverted bilinearly and its colours interpolated with Catmull-Rom cubics in device RGB; and
 // `Color.mix`'s `.perceptual` space is not named by Apple, so it is taken as OKLab.
-
-import type { Clock } from "../api/clock.ts";
 
 /** MarqueeScene.focus. Sign-in is account; Who's watching is profiles. */
 export type MarqueeFocus = "account" | "profiles";
@@ -48,15 +45,10 @@ class MarqueeScene {
 
 export const marqueeScene = new MarqueeScene();
 
-/** Date.timeIntervalSinceReferenceDate counts from 1 January 2001, UTC. */
-export const REFERENCE_DATE_MS = Date.UTC(2001, 0, 1);
 export const GRAIN_SIDE = 96;
-const FRAME_MS = 1000 / 30;
 /** The drawn buffer, upscaled by the compositor; the light has no detail finer than this. */
 const BUFFER_WIDTH = 64;
 const BUFFER_HEIGHT = 36;
-const STAGE_SPRING_SECONDS = 1.4;
-const REDUCED_STAGE_MS = 150;
 
 export type Rgb = readonly [number, number, number];
 export type Point = readonly [number, number];
@@ -277,33 +269,20 @@ function grainImage(): string | undefined {
     return grainUrl;
 }
 
-/** SwiftUI's `.smooth(duration: 1.4)`: a spring without bounce, critically damped at 2π / duration. */
-function smooth(elapsedSeconds: number): number {
-    const omega = (2 * Math.PI) / STAGE_SPRING_SECONDS;
-    return 1 - (1 + omega * elapsedSeconds) * Math.exp(-omega * elapsedSeconds);
-}
-
-function easeInOut(t: number): number {
-    return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-}
-
+/**
+ * Tizen divergence (docs/parity-decisions.md): the light is drawn once per stage and holds still. Apple's 30 fps drift
+ * and 1.4 s stage spring redrew the mesh and blended the full-screen canvas every frame, which stuttered the sign-in,
+ * profile and account screens on a CPU-raster TV.
+ */
 export class MarqueeBackdrop {
     readonly element: HTMLElement;
-    private readonly clock: Clock;
     private readonly canvas: HTMLCanvasElement;
     private readonly context: CanvasRenderingContext2D | null;
     private readonly image: ImageData | undefined;
     private readonly tint: HTMLElement;
-    private readonly motion: MediaQueryList | undefined;
     private stage = 0;
-    private from = 0;
-    private target = 0;
-    private changedAt = 0;
-    private cancelFrame: (() => void) | undefined;
-    private destroyed = false;
 
-    constructor(clock: Clock) {
-        this.clock = clock;
+    constructor() {
         this.element = document.createElement("div");
         this.element.className = "marquee-backdrop";
         this.element.setAttribute("aria-hidden", "true");
@@ -325,22 +304,17 @@ export class MarqueeBackdrop {
         this.element.appendChild(this.canvas);
         this.element.appendChild(this.tint);
         this.element.appendChild(grain);
-        this.motion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : undefined;
-        this.motion?.addListener(this.restart);
-        document.addEventListener("visibilitychange", this.restart);
-        this.restart();
+        this.draw();
     }
 
-    /** 0 while choosing a server, 1 once one answered; moving between them is the light moving. */
+    /** 0 while choosing a server, 1 once one answered, 2 choosing a profile. */
     setStage(stage: number): void {
-        if (stage === this.target) {
+        if (stage === this.stage) {
             return;
         }
-        this.from = this.stage;
-        this.target = stage;
-        this.changedAt = this.clock.now();
+        this.stage = stage;
         this.element.setAttribute("data-stage", String(stage));
-        this.restart();
+        this.draw();
     }
 
     /** The confirmed server's accent (`accent_color`), or none. */
@@ -354,48 +328,16 @@ export class MarqueeBackdrop {
     }
 
     destroy(): void {
-        this.destroyed = true;
-        this.cancelFrame?.();
-        this.cancelFrame = undefined;
-        this.motion?.removeListener(this.restart);
-        document.removeEventListener("visibilitychange", this.restart);
         this.element.parentNode?.removeChild(this.element);
     }
 
-    private get reduced(): boolean {
-        return this.motion?.matches === true;
-    }
-
-    private readonly restart = (): void => {
-        this.cancelFrame?.();
-        this.cancelFrame = undefined;
-        if (!this.destroyed && document.visibilityState !== "hidden") {
-            this.frame();
-        }
-    };
-
-    /** One TimelineView tick: draws, then asks for the next only while something moves. */
-    private readonly frame = (): void => {
-        this.cancelFrame = undefined;
-        const now = this.clock.now();
-        const elapsed = now - this.changedAt;
-        const eased = this.reduced ? easeInOut(Math.min(1, elapsed / REDUCED_STAGE_MS)) : smooth(elapsed / 1000);
-        // The spring is at rest once it is within a thousandth of its target.
-        const progress = eased > 0.999 ? 1 : eased;
-        this.stage = lerp(this.from, this.target, progress);
-        const drifts = !this.reduced;
-        this.draw(drifts ? (now - REFERENCE_DATE_MS) / 1000 : 0);
-        if (drifts || progress < 1) {
-            this.cancelFrame = this.clock.schedule(this.frame, FRAME_MS);
-        }
-    };
-
-    private draw(phase: number): void {
+    /** The mesh at the reference phase: the points where MeshGradient's drift starts. */
+    private draw(): void {
         const image = this.image;
         if (this.context === null || image === undefined) {
             return;
         }
-        const points = meshPoints(this.stage, phase);
+        const points = meshPoints(this.stage, 0);
         const colors = meshColors(this.stage);
         const data = image.data;
         for (let y = 0; y < BUFFER_HEIGHT; y++) {

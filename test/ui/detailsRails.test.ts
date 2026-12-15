@@ -158,17 +158,21 @@ railTest("season pills sort by number with Specials last and fall back to Apple'
     assert.deepEqual(await tv.page.locator(".details-season-chips .browse-button").allInnerTexts(), ["Pilot Season", "Season 2", "Specials"]);
 });
 
-railTest("a focused season pill takes Apple's shadow and an unselected one turns white after 70ms", async (tv, details) => {
+railTest("a focused season pill takes Apple's shadow and paints white at once", async (tv, details) => {
     await routeSeasons(tv, details, [{ number: 1, title: "Season 1" }, { number: 2, title: "Season 2" }]);
     await tv.page.locator(SERIES).first().click();
     await tv.page.locator('[data-focus="episode:rail:1:0"]').waitFor();
-    const style = (season: number) => tv.page.locator(`[data-focus="season:${season}"]`).evaluate(node => { const computed = getComputedStyle(node); return { shadow: computed.boxShadow, delay: computed.transitionDelay }; });
-    // Read in the same task as the focus: the 70ms season activation selects the pill soon after.
-    assert.equal(await tv.page.locator('[data-focus="season:2"]').evaluate(node => { (node as HTMLElement).focus(); return node.getAttribute("aria-pressed") === "false" ? getComputedStyle(node).transitionDelay : "selected"; }), "0.07s");
-    await tv.eventually(async () => (await style(2)).shadow === "rgba(0, 0, 0, 0.28) 0px 4px 20px 0px", "TVSeriesModeTabStyle focused shadow");
+    const style = (season: number) => tv.page.locator(`[data-focus="season:${season}"]`).evaluate(node => getComputedStyle(node).boxShadow);
+    // Read in the same task as the focus, before the 70ms season activation selects the pill. Tizen drops Apple's
+    // 70ms white dwell (docs/parity-decisions.md, No motion), so the unselected pill is white with no transition.
+    assert.deepEqual(await tv.page.locator('[data-focus="season:2"]').evaluate(node => {
+        (node as HTMLElement).focus();
+        const computed = getComputedStyle(node);
+        return { pressed: node.getAttribute("aria-pressed"), background: computed.backgroundColor, color: computed.color, transition: computed.transitionDuration };
+    }), { pressed: "false", background: "rgb(255, 255, 255)", color: "rgb(0, 0, 0)", transition: "0s" });
+    assert.equal(await style(2), "rgba(0, 0, 0, 0.28) 0px 4px 20px 0px", "TVSeriesModeTabStyle focused shadow");
     await tv.page.locator('[data-focus="season:2"][aria-pressed="true"]').waitFor();
-    assert.equal((await style(2)).delay, "0s", "the selected pill paints white at once");
-    assert.equal((await style(1)).shadow, "none");
+    assert.equal(await style(1), "none");
 });
 
 const LOCAL_TRAILER = { content_id: "extra:1", title: "Official Trailer", kind: "trailer", duration: 90 };
@@ -294,20 +298,17 @@ for (const size of ["compact", "standard", "large"] as const) railTest(`Down int
     assert.ok(Math.abs(back.heading - (321 - growth / 2)) <= 2, `Up heading ${back.heading}`);
 }, size);
 
-// TVDetailFocusScroll.swift:57,102-104: withAnimation(.easeInOut(duration: 0.45)) { scrollTo(id, anchor: .center) }.
-railTest("the box set centring scroll takes Apple's 0.45 s ease-in-out", async (tv, details) => {
+// TVDetailFocusScroll.swift:57,102-104 centres with withAnimation(.easeInOut(duration: 0.45)); Tizen lands at once (docs/parity-decisions.md, No motion).
+railTest("the box set centring scroll lands at once", async (tv, details) => {
     await focusTrailers(tv, details);
     await pauseTvClock(tv);
     const from = (await boxSetPlace(tv)).scroll;
     await tv.remote(40);
-    await tv.page.clock.runFor(225);
-    const middle = (await boxSetPlace(tv)).scroll;
-    await tv.page.clock.runFor(300);
-    const to = (await boxSetPlace(tv)).scroll;
-    assert.ok(to - from > 100, `scrolled from ${from} to ${to}`);
-    // easeInOut is symmetric, so half the duration is half the distance; a 0.2 s ease-out would already be done.
-    const fraction = (middle - from) / (to - from);
-    assert.ok(Math.abs(fraction - 0.5) <= 0.06, `halfway fraction ${fraction}`);
+    const landed = await boxSetPlace(tv), at = landed.scroll;
+    assert.ok(landed.focused, "Down enters the box set row");
+    assert.ok(at - from > 100, `scrolled from ${from} to ${at}`);
+    await tv.page.clock.runFor(500);
+    assert.equal((await boxSetPlace(tv)).scroll, at, "no frame moves the page after the press");
 });
 
 railTest("Cast and Related always enter on their first card", async (tv, details) => {
@@ -428,7 +429,7 @@ railTest("a related episode keeps its season when it replaces a related page, an
 });
 
 // silo-apple dce56e3c, tvOS only. TVSeriesModeTabStyle (TVSeriesDetailView.swift:1291): 0.98, snapped, no focus scale.
-// TVAnchoredEpisodeButtonStyle (TVEpisodeRail.swift:477-481): opacity 0.96 over easeOut 0.12 s; it takes no 0.97 art scale
+// TVAnchoredEpisodeButtonStyle (TVEpisodeRail.swift:477-481): opacity 0.96 over easeOut 0.12 s, which Tizen snaps (docs/parity-decisions.md, No motion); it takes no 0.97 art scale
 // (`tvCardLift(isFocused:)` is called without isPressed, TVEpisodeRail.swift:~506, TVCardFocusStyle.swift:158).
 for (const reduced of [false, true]) {
     railTest(`a season pill snaps to 0.98 on held Select (reduced motion: ${reduced})`, async (tv, details) => {
@@ -445,7 +446,7 @@ for (const reduced of [false, true]) {
         await tv.page.locator('[data-focus="episode:rail:1:1"]').waitFor();
         await tv.jump(500);
         const lift = reduced ? 1 : 1.05;
-        await assertPressedLook(tv, tv.page.locator('[data-focus="episode:rail:1:1"]'), { focusScale: lift, heldScale: lift, heldOpacity: 0.96, face: ".browse-art", animates: "opacity" }, reduced);
+        await assertPressedLook(tv, tv.page.locator('[data-focus="episode:rail:1:1"]'), { focusScale: lift, heldScale: lift, heldOpacity: 0.96, face: ".browse-art" }, reduced);
     });
 }
 

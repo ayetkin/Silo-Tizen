@@ -1770,7 +1770,7 @@ async function lightSample(tv: Tv): Promise<number[]> {
     });
 }
 
-tvTest("one backdrop stays behind every sign-in screen, its light moving with the stage, drifting, under grain and glass", async (tv) => {
+tvTest("one backdrop stays behind every sign-in screen, its still light redrawn per stage, under grain and glass", async (tv) => {
     const backdrop = await tv.page.locator("#root > .marquee-backdrop").elementHandle();
     assert.ok(backdrop);
     assert.equal(await backdrop.getAttribute("data-stage"), "0");
@@ -1781,31 +1781,17 @@ tvTest("one backdrop stays behind every sign-in screen, its light moving with th
     assert.deepEqual(grain, ['url("data:image/png;base64', "48px 48px", "0.045"]);
     const first = await lightSample(tv);
     await tv.jump(2000);
-    assert.notDeepEqual(await lightSample(tv), first, "the light drifts");
+    assert.deepEqual(await lightSample(tv), first, "the light holds still (docs/parity-decisions.md \"No motion\")");
 
     await connectTo(tv);
     await codeScreen(tv);
     assert.equal(await backdrop.evaluate((node) => node.isConnected), true, "the same backdrop, not a new one");
     assert.equal(await backdrop.getAttribute("data-stage"), "1");
+    assert.notDeepEqual(await lightSample(tv), first, "the light moves with the stage");
     assert.notEqual((await style(tv, ".marquee-card", "backdrop-filter"))[0], "none", "the card is glass");
     await tv.page.getByRole("button", { name: "Sign in with a password" }).click();
     await passwordScreen(tv);
     assert.equal(await backdrop.evaluate((node) => node.isConnected), true);
-
-    // Hidden, nothing draws; visible again, it carries on.
-    await tv.page.evaluate(() => {
-        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
-        document.dispatchEvent(new Event("visibilitychange"));
-    });
-    const hidden = await lightSample(tv);
-    await tv.jump(2000);
-    assert.deepEqual(await lightSample(tv), hidden, "no frames while hidden");
-    await tv.page.evaluate(() => {
-        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
-        document.dispatchEvent(new Event("visibilitychange"));
-    });
-    await tv.jump(2000);
-    assert.notDeepEqual(await lightSample(tv), hidden);
 
     await tv.page.evaluate(() => window.harness.destroy());
     assert.equal(await backdrop.evaluate((node) => node.isConnected), false, "teardown removes it");

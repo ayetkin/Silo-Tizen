@@ -1,19 +1,16 @@
-// The Skyline page wash sampled from the backdrop, against silo-apple 1a7ccee
+// The Details hero wash sampled from the backdrop, against silo-apple 1a7ccee
 // `Components/HeroBackdropPalette.swift` (sample, normalize, dominantHue). Expected values were computed
 // independently from those formulas.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
     backdropFrame,
-    coverFrame,
     cssColor,
     hsv,
-    resolveHeroArtwork,
     sampleCorners,
     samplePalette,
     sampleThumbhash,
     washBackground,
-    type HeroArtwork,
     type RGB,
 } from "../../src/ui/heroBackdrop.ts";
 
@@ -27,13 +24,11 @@ const px = (r: number, g: number, b: number): RGB => ({ r, g, b });
 test("detail surfaces retain a uniform dimmed base beneath the shared accent and shadow", () => {
     const flat = px(0, 0, 0);
     const tints = { base: px(0.4, 0.3, 0.2), accent: px(0.5, 0.2, 0.1), shadow: px(0.1, 0.05, 0), corners: { topLeading: flat, topTrailing: flat, bottomTrailing: flat, bottomLeading: flat } };
-    const detail = washBackground(tints, true);
+    const detail = washBackground(tints);
     assert.equal(detail.includes("240.64deg"), false);
     assert.ok(detail.includes("rgba(102,77,51,0.42)"));
     assert.equal(detail.match(/radial-gradient/g)?.length, 2);
-    assert.ok(washBackground(tints).includes("linear-gradient"), "root pages preserve their diagonal base wash");
-    assert.equal(washBackground(undefined), "#000");
-    assert.ok(washBackground(undefined, true).includes("rgba(10,31,36,0.42)"));
+    assert.ok(washBackground(undefined).includes("rgba(10,31,36,0.42)"));
 });
 
 const CASES: readonly (readonly [string, readonly RGB[], readonly [number, number, number][]])[] = [
@@ -161,45 +156,3 @@ test("corners: a card's ThumbHash, the tint before the image is sampled, splits 
     assert.equal(sampleThumbhash(undefined), undefined);
 });
 
-test("hero artwork selection waits on detail before falling back to a framed cover (TVHeroArtworkResolverTests)", () => {
-    const poster: HeroArtwork = { url: "https://example.test/poster.jpg", thumbhash: "poster", coverAspect: "poster" };
-    const sectionBackdrop: HeroArtwork = { url: "https://example.test/section-backdrop.jpg", thumbhash: "section" };
-    const detailBackdrop: HeroArtwork = { url: "https://example.test/detail-backdrop.jpg", thumbhash: "detail" };
-
-    assert.equal(resolveHeroArtwork({
-        sectionBackdrop: undefined, fallback: poster, prefersEnrichedBackdrop: true,
-        canLoadEnrichment: true, enrichmentState: "loading", enrichedBackdrop: undefined,
-    }), undefined);
-    assert.deepEqual(resolveHeroArtwork({
-        sectionBackdrop: undefined, fallback: poster, prefersEnrichedBackdrop: true,
-        canLoadEnrichment: true, enrichmentState: "completed", enrichedBackdrop: detailBackdrop,
-    }), detailBackdrop);
-    assert.deepEqual(resolveHeroArtwork({
-        sectionBackdrop: undefined, fallback: poster, prefersEnrichedBackdrop: true,
-        canLoadEnrichment: true, enrichmentState: "completed", enrichedBackdrop: undefined,
-    }), poster);
-    assert.deepEqual(resolveHeroArtwork({
-        sectionBackdrop, fallback: poster, prefersEnrichedBackdrop: false,
-        canLoadEnrichment: true, enrichmentState: "loading", enrichedBackdrop: undefined,
-    }), sectionBackdrop);
-    assert.deepEqual(resolveHeroArtwork({
-        sectionBackdrop: undefined, fallback: poster, prefersEnrichedBackdrop: true,
-        canLoadEnrichment: false, enrichmentState: "notStarted", enrichedBackdrop: undefined,
-    }), poster);
-    assert.deepEqual(resolveHeroArtwork({
-        sectionBackdrop: undefined, fallback: poster, prefersEnrichedBackdrop: true,
-        canLoadEnrichment: true, enrichmentState: "failed", enrichedBackdrop: undefined,
-    }), poster);
-});
-
-test("framed cover geometry matches TVRootHeroBackdrop in both layout directions", () => {
-    const ltrPoster = coverFrame("poster", false);
-    assert.ok(Math.abs(ltrPoster.width - 380 * 2 / 3) < 0.01);
-    assert.equal(ltrPoster.height, 380);
-    assert.equal(ltrPoster.top, 170);
-    assert.ok(Math.abs(ltrPoster.left + ltrPoster.width - (1920 - 150)) < 0.01);
-    assert.equal(ltrPoster.radius, 14);
-    assert.deepEqual(coverFrame("poster", true), { ...ltrPoster, left: 150 });
-    assert.deepEqual(coverFrame("square", false), { left: 1920 - 150 - 380, top: 170, width: 380, height: 380, radius: 14 });
-    assert.deepEqual(coverFrame("square", true), { left: 150, top: 170, width: 380, height: 380, radius: 14 });
-});

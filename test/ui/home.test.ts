@@ -81,22 +81,6 @@ test("browse diagnostics follow the focused item when a view replaces its zones"
     } finally { await page.close(); }
 });
 
-test("Home's placeholder keeps the CSS backing and ThumbHash when a 2D canvas cannot be made", async () => {
-    const page = await browser.newPage();
-    try {
-        const fixture = await build({ entryPoints: [new URL("../../src/ui/heroBackdrop.ts", import.meta.url).pathname], bundle: true, format: "iife", globalName: "HomeBackdropFixture", target: "chrome108", write: false });
-        await page.addScriptTag({ content: fixture.outputFiles[0]?.text ?? "" });
-        const frame = await page.evaluate(() => {
-            const fixture = Reflect.get(window, "HomeBackdropFixture") as typeof import("../../src/ui/heroBackdrop.ts");
-            HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
-            const backdrop = fixture.heroBackdrop("https://art.invalid/backdrop.jpg", "1QcSHQRnh493V4dIh4eXh1h4kJUI", new Map(), false, true, () => undefined);
-            const surface = backdrop.querySelector(".skyline-art-frame");
-            return { baked: surface?.classList.contains("hero-art-baked") ?? null, bitmaps: backdrop.querySelectorAll("canvas.hero-art-bitmap").length };
-        });
-        assert.deepEqual(frame, { baked: false, bitmaps: 0 }, "without a 2D context the frame keeps its stylesheet backing instead of an empty bitmap");
-    } finally { await page.context().close(); }
-});
-
 test("missing Details artwork renders its tint without an empty image", async () => {
     const page = await browser.newPage();
     try {
@@ -247,155 +231,20 @@ function journey(name: string, body: (tv: Tv, catalog: FakeHome) => Promise<void
     });
 }
 
-journey("Home keeps one tint wash while its backdrop changes, and a new tint fades in over the old one", async tv => {
-    const wash = tv.page.locator(".skyline-wash");
-    const bitmap = (): Promise<string> => tv.page.locator(".skyline-wash canvas").last().evaluate(node => (node as HTMLCanvasElement).toDataURL());
-    await wash.evaluate(node => node.setAttribute("data-first", ""));
-    await tv.eventually(async () => await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-art-frame").getAttribute("data-art") === "loaded", "first backdrop shown");
-    await tv.jump(300);
-    const before = await bitmap();
-    assert.equal(await tv.page.locator(".skyline-hero-backdrop .skyline-tint-wash").count(), 0, "a backdrop layer carries no wash of its own");
-    // The layer is only as big as its art, so it is not a full-screen layer to draw (#515); the top scrim is one shared strip above every layer.
-    const box = (selector: string): Promise<number[]> => tv.page.locator(selector).evaluate(node => { const rect = node.getBoundingClientRect(); return [rect.left, rect.top, rect.width, rect.height].map(value => Math.round(value * 10) / 10); });
-    assert.deepEqual(await box(".skyline-marquee-art:not(.skyline-outgoing) .skyline-hero-backdrop"), [691.2, 0, 1228.8, 756]);
-    assert.deepEqual(await box(".skyline-marquee-art:not(.skyline-outgoing) .skyline-art-frame"), [691.2, 0, 1228.8, 756]);
-    assert.deepEqual(await box(".skyline-hero-scrim"), [0, 0, 1920, 190]);
-    assert.equal(await tv.page.locator(".skyline-hero-backdrop .skyline-top-scrim").count(), 0);
-    assert.equal(await tv.page.evaluate(() => { const z = (selector: string): number => Number(getComputedStyle(document.querySelector(selector) as Element).zIndex); return z(".skyline-hero-scrim") > z(".skyline-hero-backdrop") && z(".skyline-hero-backdrop") > z(".skyline-wash"); }), true, "wash, art, scrim stack in that order");
+// Tizen divergence (docs/parity-decisions.md "Black browse background"): Home draws no backdrop, tint wash, framed cover or top scrim.
+journey("Home draws no backdrop, tint wash or top scrim, so the page stays black while focus moves", async tv => {
+    const art = (): Promise<number> => tv.page.locator(".skyline-marquee-art, .skyline-wash, .skyline-hero-scrim, .skyline-hero-backdrop, .skyline-tint-wash, .skyline-backdrop, .skyline-cover-frame").count();
+    assert.equal(await art(), 0);
     await tv.page.keyboard.press("ArrowRight");
-    await tv.jump(150);
-    await tv.eventually(async () => await tv.page.locator(".skyline-marquee-art.skyline-outgoing").count() === 1, "the next backdrop is swapping in");
-    assert.equal(await tv.page.locator(".skyline-wash canvas").count(), 2, "the new wash fades in over the old one");
-    // The fading layer's opacity makes it a stacking context, so it must sit at the art's own depth or the shared scrim would fall under it until the fade ends.
-    assert.deepEqual(await tv.page.locator(".skyline-marquee-art.skyline-art-enter").evaluate(node => { const style = getComputedStyle(node); return [style.position, style.zIndex]; }), ["absolute", "-2"]);
-    // TVRootHeroBackdrop: the art swaps in 0.24 s (SiloTheme.Skyline.marqueeCrossfadeDuration) and the wash behind it blends over
-    // 0.7 s (marqueeWashCrossfadeDuration, silo-apple 648091a7), so a change of focus drifts the page colours instead of switching them.
-    // The journey runs under Reduce Motion, which turns every animation off in CSS; read the durations the stylesheet sets with motion allowed.
-    await tv.page.emulateMedia({ reducedMotion: "no-preference" });
-    const duration = (selector: string): Promise<string> => tv.page.locator(selector).evaluate(node => getComputedStyle(node).animationDuration);
-    assert.equal(await duration(".skyline-marquee-art.skyline-art-enter"), "0.24s", "the art keeps its 0.24 s swap");
-    assert.equal(await duration(".skyline-wash canvas:last-child"), "0.7s", "the wash blends over 0.7 s");
-    await tv.jump(300);
-    assert.equal(await tv.page.locator(".skyline-marquee-art.skyline-outgoing").count(), 0, "the old art is gone after its 0.24 s");
-    assert.equal(await tv.page.locator(".skyline-wash canvas").count(), 2, "the old wash stays until the 0.7 s blend has finished");
     await tv.jump(700);
-    assert.equal(await tv.page.locator(".skyline-wash[data-first]").count(), 1, "the same wash element stays");
-    assert.equal(await tv.page.locator(".skyline-wash").count(), 1);
-    assert.equal(await tv.page.locator(".skyline-wash canvas").count(), 1, "the old bitmap goes once the new one is opaque");
-    assert.notEqual(await bitmap(), before, "its colours changed with the backdrop");
+    assert.equal(await tv.focused(), "movie:m0005");
+    assert.equal(await tv.page.locator(".skyline-marquee-layer:not(.skyline-outgoing) h1").innerText(), "Movie 0005");
+    assert.equal(await art(), 0, "a focus change draws no backdrop either");
 }, catalog => {
     const featured = catalog.households.get("p-owner")?.sections.find(row => row.id === "hero/opaque");
     assert.ok(featured);
     featured.items.push("movie:m0005");
     enrichHome(catalog, { "movie:m0004": { backdrop_url: "/art/bd-m4.svg" }, "movie:m0005": { backdrop_url: "/art/bd-m5.svg" } });
-});
-
-let heldFirstBackdrop: { release(): void } | undefined;
-journey("a backdrop that loads late does not recolour the wash of the one shown now", async tv => {
-    const bitmap = (): Promise<string> => tv.page.locator(".skyline-wash canvas").last().evaluate(node => (node as HTMLCanvasElement).toDataURL());
-    await tv.page.keyboard.press("ArrowRight");
-    await tv.jump(700);
-    await tv.eventually(async () => await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-art-frame").getAttribute("data-art") === "loaded", "the second backdrop is shown");
-    const shown = await bitmap();
-    heldFirstBackdrop?.release();
-    await tv.jump(700);
-    await afterPaint(tv);
-    assert.equal(await bitmap(), shown, "the first backdrop's sample is for a layer that is gone");
-}, catalog => {
-    const featured = catalog.households.get("p-owner")?.sections.find(row => row.id === "hero/opaque");
-    assert.ok(featured);
-    featured.items.push("movie:m0005");
-    enrichHome(catalog, { "movie:m0004": { backdrop_url: "/art/bd-m4.svg" }, "movie:m0005": { backdrop_url: "/art/bd-m5.svg" } });
-}, undefined, { whileReading: true, beforeMount: tv => {
-    let release: () => void = () => undefined;
-    const held = new Promise<void>(resolve => { release = resolve; });
-    heldFirstBackdrop = { release };
-    void tv.page.route("**/art/bd-m4.svg", async route => { await held; await route.fallback(); });
-} });
-
-let heldSecondBackdrop: { release(): void } | undefined;
-journey("a backdrop's layers exist from the swap and are the same ones after its image is revealed and its fade ends", async tv => {
-    const cdp = await tv.page.context().newCDPSession(tv.page);
-    await cdp.send("DOM.enable");
-    await cdp.send("LayerTree.enable");
-    let layers: { layerId: string; backendNodeId?: number; width: number; height: number }[] = [];
-    cdp.on("LayerTree.layerTreeDidChange", event => { layers = event.layers ?? []; });
-    // The hero's own composited layers, by what each one backs: a layer that comes and goes during a swap is drawn again every time.
-    const heroLayers = async (): Promise<string[]> => {
-        await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-backdrop").evaluate(node => node.getBoundingClientRect());
-        await tv.jump(50);
-        const found: string[] = [];
-        for (const layer of layers) {
-            if (layer.backendNodeId === undefined) continue;
-            const node = (await cdp.send("DOM.describeNode", { backendNodeId: layer.backendNodeId }).catch(() => undefined))?.node;
-            const attributes = node?.attributes ?? [];
-            const classes = attributes[attributes.indexOf("class") + 1] ?? "";
-            if (/skyline-hero-backdrop|skyline-backdrop|skyline-wash-bitmap/.test(classes)) found.push(`${layer.layerId}:${classes.split(" ")[0]}`);
-        }
-        return found.sort();
-    };
-    await tv.page.keyboard.press("ArrowRight");
-    await tv.jump(700);
-    await tv.eventually(async () => await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing)").count() === 1 && await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-art-frame").getAttribute("data-art") === "loading", "the second backdrop is swapped in and its image is still out");
-    const kinds = (found: string[]): string[] => [...new Set(found.map(layer => layer.split(":")[1] ?? ""))].sort();
-    await afterPaint(tv);
-    await tv.eventually(async () => kinds(await heroLayers()).length === 3, "the layer tree reports the hero's layers");
-    const swapped = await heroLayers();
-    assert.deepEqual(kinds(swapped), ["skyline-backdrop", "skyline-hero-backdrop", "skyline-wash-bitmap"], "the image, the layer and the wash are composited before the image arrives");
-    heldSecondBackdrop?.release();
-    await tv.eventually(async () => await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-art-frame").getAttribute("data-art") === "loaded", "the image is revealed");
-    await tv.jump(1500);
-    await afterPaint(tv);
-    await tv.eventually(async () => kinds(await heroLayers()).length === 3, "the layer tree reports the hero's layers after the fade");
-    const settled = await heroLayers();
-    assert.deepEqual(kinds(settled), ["skyline-backdrop", "skyline-hero-backdrop", "skyline-wash-bitmap"]);
-    assert.deepEqual(settled.filter(layer => !swapped.includes(layer)), [], "every layer standing after the reveal and the end of the fade was already there when the backdrop swapped in");
-}, catalog => {
-    const featured = catalog.households.get("p-owner")?.sections.find(row => row.id === "hero/opaque");
-    assert.ok(featured);
-    featured.items.push("movie:m0005");
-    enrichHome(catalog, { "movie:m0004": { backdrop_url: "/art/bd-m4.svg" }, "movie:m0005": { backdrop_url: "/art/bd-m5.svg" } });
-}, undefined, { beforeMount: tv => {
-    let release: () => void = () => undefined;
-    const held = new Promise<void>(resolve => { release = resolve; });
-    heldSecondBackdrop = { release };
-    void tv.page.route("**/art/bd-m5.svg", async route => { await held; await route.fallback(); });
-} });
-
-journey("a backdrop already shown is drawn again when the page's direction changes, so its placeholder fades toward the text", async tv => {
-    const frame = tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-art-frame");
-    await tv.eventually(async () => await frame.getAttribute("data-art") === "loaded", "first backdrop shown");
-    // The placeholder bitmap is opaque on the text side: the right in English, the left in Arabic.
-    const sides = (): Promise<{ left: string; right: string }> => tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) canvas.hero-art-bitmap").evaluate(node => {
-        const canvas = node as HTMLCanvasElement;
-        const copy = document.createElement("canvas");
-        copy.width = canvas.width;
-        copy.height = canvas.height;
-        const reader = copy.getContext("2d", { willReadFrequently: true });
-        reader?.drawImage(canvas, 0, 0);
-        const alpha = (x: number): number => reader?.getImageData(x, Math.floor(canvas.height / 2), 1, 1).data[3] ?? -1;
-        return { left: alpha(2) > 235 ? "opaque" : alpha(2) < 20 ? "clear" : "partly", right: alpha(canvas.width - 3) > 235 ? "opaque" : alpha(canvas.width - 3) < 20 ? "clear" : "partly" };
-    });
-    assert.deepEqual(await sides(), { left: "clear", right: "opaque" }, "English fades toward the left");
-    await tv.page.evaluate(() => { document.documentElement.setAttribute("dir", "rtl"); });
-    await tv.page.locator('[data-focus="home"]').focus();
-    await tv.page.locator('[data-section="hero/opaque"] [data-focus="movie:m0004"]').focus();
-    await tv.eventually(async () => (await sides()).left === "opaque", "the placeholder is drawn again for the right-to-left page");
-    assert.deepEqual(await sides(), { left: "opaque", right: "clear" });
-}, catalog => enrichHome(catalog, { "movie:m0004": { backdrop_url: "/art/bd-m4.svg" } }));
-
-journey("only the shared scene's backdrop layers stay composited, so other scenes' marquee art costs no tile memory", async tv => {
-    const willChange = (shared: boolean): Promise<string[]> => tv.page.evaluate(shared => {
-        const scene = document.createElement("div");
-        if (shared) scene.className = "skyline-home";
-        scene.innerHTML = '<div class="skyline-marquee"><div class="skyline-marquee-art"><div class="skyline-hero-backdrop"><div class="skyline-art-frame hero-art-surface"><img class="skyline-backdrop" alt=""></div></div></div><canvas class="skyline-wash-bitmap"></canvas></div>';
-        document.body.append(scene);
-        const read = ["skyline-marquee-art", "skyline-hero-backdrop", "skyline-backdrop", "skyline-wash-bitmap"].map(name => getComputedStyle(scene.querySelector(`.${name}`) as Element).willChange);
-        scene.remove();
-        return read;
-    }, shared);
-    assert.deepEqual(await willChange(true), ["opacity", "transform", "opacity", "opacity"], "Home keeps its hero layers composited");
-    assert.deepEqual(await willChange(false), ["auto", "auto", "auto", "auto"], "a scene outside it does not");
 });
 
 let heldLibraries: { release(): void };
@@ -858,7 +707,7 @@ journey("Home fills omitted marquee rating and runtime from detail but preserves
     enrichDetails(catalog, { "movie:m0004": { runtime: 114, content_rating: "R" }, "movie:m0005": { runtime: 114, content_rating: "R" } });
 });
 
-for (const [cors, thumbhash] of [[true, undefined], [false, undefined], [false, "1QcSHQRnh493V4dIh4eXh1h4kJUI"]] as const) test(`Home backdrop displays cross-origin artwork when palette sampling CORS is ${cors ? "allowed" : "refused"}${thumbhash === undefined ? "" : " with ThumbHash"}`, async () => {
+for (const [cors, thumbhash] of [[true, undefined], [false, undefined], [false, "1QcSHQRnh493V4dIh4eXh1h4kJUI"]] as const) test(`Details backdrop displays cross-origin artwork when palette sampling CORS is ${cors ? "allowed" : "refused"}${thumbhash === undefined ? "" : " with ThumbHash"}`, async () => {
     let samplingRequests = 0;
     const server = createServer((request, response) => {
         if (request.headers.origin !== undefined) samplingRequests++;
@@ -897,8 +746,12 @@ for (const [cors, thumbhash] of [[true, undefined], [false, undefined], [false, 
         if (cors) await page.waitForFunction(() => document.querySelector<HTMLElement>(".skyline-tint-wash")?.style.background.includes("255, 0, 0") === true);
         else {
             const background = await page.locator(".skyline-tint-wash").evaluate(node => (node as HTMLElement).style.background);
-            if (thumbhash === undefined) assert.equal(background, "rgb(0, 0, 0)");
-            else assert.match(background, /linear-gradient/);
+            // Without a sample or ThumbHash the details wash keeps its dark teal base (washBackground's fallback).
+            if (thumbhash === undefined) assert.match(background, /linear-gradient\(rgba\(10, 31, 36, 0\.42\), rgba\(10, 31, 36, 0\.42\)\)/);
+            else {
+                assert.match(background, /linear-gradient/);
+                assert.doesNotMatch(background, /rgba\(10, 31, 36, 0\.42\)/, "the ThumbHash tints the wash");
+            }
         }
         assert.ok(samplingRequests > 0, "an anonymous CORS request samples the image independently of display");
     } finally {
@@ -957,7 +810,7 @@ journey("Home marquee headlines episodes with their series and shows rating, met
     assert.deepEqual(await layer.locator(".skyline-meta-line > *").allTextContents(), ["TV-14", "S1 E2 · Harbor Lights chapter 1.2 · 22m · 14m left"]);
     assert.deepEqual(await layer.locator(".skyline-badges > *").allInnerTexts(), ["4K", "DOLBY VISION", "EAC3 5.1"], "the file this viewer last played, not the best file");
     assert.equal(await layer.locator(".skyline-detail-line").textContent(), "Al Pacino", "the pinned detail fixture's billed cast, no air date");
-    assert.match(await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-backdrop").getAttribute("src") ?? "", /\/art\/series%3As1\.svg$/, "episodes use the series backdrop, not the still");
+    assert.equal(await tv.page.locator(".skyline-marquee-art").count(), 0, "Home draws no backdrop for the episode");
     await tv.page.locator('[data-section="resume/opaque"] [data-focus="movie:m0001"]').focus();
     await tv.jump(300);
     assert.equal(await layer.locator("h1").innerText(), "Movie 0001");
@@ -973,42 +826,31 @@ journey("Home marquee headlines episodes with their series and shows rating, met
     assert.equal(tv.fake.requests.length, requests + 1);
 }, catalog => { enrichHome(catalog, heroFields); enrichDetails(catalog, detailFields); });
 
-// #401: TVFocusMarquee at silo-apple 85679e7. Text follows focus at once; the backdrop rests 150 ms, a row scroll holds
-// it (capped at 320 ms), and new artwork fades in over the old with easeInOut(0.24).
+// #401: TVFocusMarquee at silo-apple 85679e7. Text follows focus at once, and the detail read waits out a 150 ms rest.
+// Tizen divergence (docs/parity-decisions.md "Black browse background"): Home draws no backdrop, so nothing else waits.
 const ART_HASH = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
 const marqueeBackdrops = Object.fromEntries(["movie:m0001", "movie:m0002", "movie:m0004", "movie:m0005"].map(id => [id, { backdrop_url: `/art/${encodeURIComponent(id)}.svg` }]));
-const marqueeArt = (tv: Tv) => tv.page.locator(".skyline-marquee").evaluate(node => [...node.querySelectorAll(".skyline-marquee-art")].map(layer => {
-    const style = getComputedStyle(layer);
-    return { art: layer.querySelector("img.skyline-backdrop")?.getAttribute("src")?.split("/").pop() ?? null, outgoing: layer.classList.contains("skyline-outgoing"), fade: style.animationName === "none" ? null : `${style.animationName} ${style.animationDuration} ${style.animationTimingFunction}` };
-}));
 const marqueeTitles = (tv: Tv) => tv.page.locator(".skyline-marquee .skyline-marquee-layer h1").allInnerTexts();
-/** Lets the rest, the row scroll and the crossfade that follows each finish on the paused clock. */
+/** Lets the rest and the detail read that follows it finish on the paused clock. */
 const settleMarquee = async (tv: Tv): Promise<void> => { await tv.jump(1000); await tv.jump(300); };
 
-journey("Home marquee text follows focus at once while only the backdrop waits out the 150 ms rest and crossfades easeInOut", async tv => {
+journey("Home marquee text follows focus at once with no fade and no backdrop layer", async tv => {
     await tv.page.emulateMedia({ reducedMotion: "no-preference" });
     await pauseTvClock(tv);
     await tv.remote(40);
     await settleMarquee(tv);
     assert.equal(await tv.focused(), "movie:m0001");
-    assert.deepEqual((await marqueeArt(tv)).map(layer => layer.art), ["movie%3Am0001.svg"]);
     await tv.remote(39);
     await tv.jump(0);
     assert.equal(await tv.focused(), "movie:m0002");
     assert.deepEqual(await marqueeTitles(tv), ["Movie 0002"], "the new title replaces the old one in the same frame, with no second layer");
-    assert.equal(await tv.page.locator(".skyline-marquee-layer").evaluate(node => getComputedStyle(node).animationName), "none", "the text does not fade");
-    assert.deepEqual((await marqueeArt(tv)).map(layer => layer.art), ["movie%3Am0001.svg"], "the backdrop stays until focus rests");
-    await tv.jump(149);
-    assert.deepEqual((await marqueeArt(tv)).map(layer => layer.art), ["movie%3Am0001.svg"]);
-    await tv.jump(1);
-    const crossing = await marqueeArt(tv);
-    assert.deepEqual(crossing.map(layer => [layer.art, layer.outgoing]), [["movie%3Am0001.svg", true], ["movie%3Am0002.svg", false]], "the old backdrop stays under the new one");
-    assert.equal(crossing[1]?.fade, "skyline-appear 0.24s ease-in-out", "the rested backdrop fades in with SwiftUI's easeInOut(0.24)");
-    await tv.jump(240);
-    assert.deepEqual((await marqueeArt(tv)).map(layer => layer.art), ["movie%3Am0002.svg"]);
+    assert.deepEqual(await tv.page.locator(".skyline-marquee-layer").evaluate(node => { const style = getComputedStyle(node); return [style.animationName, style.transitionDuration]; }), ["none", "0s"], "the text does not fade");
+    assert.equal(await tv.page.locator(".skyline-marquee-art").count(), 0, "no backdrop waits for the rest");
+    await settleMarquee(tv);
+    assert.equal(await tv.page.locator(".skyline-marquee-art").count(), 0, "nor lands after it");
 }, catalog => enrichHome(catalog, marqueeBackdrops));
 
-journey("Home holds a row change's backdrop to Apple's 320 ms cap and starts the new card's detail read at once", async tv => {
+journey("Home reads a row change's card once after the 150 ms rest, as a sideways move does", async tv => {
     await tv.page.emulateMedia({ reducedMotion: "no-preference" });
     await pauseTvClock(tv);
     await tv.remote(40);
@@ -1019,16 +861,14 @@ journey("Home holds a row change's backdrop to Apple's 320 ms cap and starts the
     await tv.jump(0);
     assert.equal(await tv.focused(), "movie:m0005");
     assert.deepEqual(await marqueeTitles(tv), ["Movie 0005"]);
-    // restForRowChange (TVFocusMarquee.swift:818-826): the scroll is the gate, so the read skips the 150 ms rest.
-    await tv.eventually(async () => detailReads(tv).slice(reads).includes("movie:m0005"), "row-change detail read");
-    await tv.jump(210);
-    assert.deepEqual((await marqueeArt(tv)).map(layer => layer.art), ["movie%3Am0001.svg"], "Tizen's 200 ms scroll has settled; Apple's phase is still non-idle");
-    await tv.jump(109);
-    assert.deepEqual((await marqueeArt(tv)).map(layer => layer.art), ["movie%3Am0001.svg"]);
+    // The instant row scroll has no scroll phase to gate on (restForRowChange), so the read rests 150 ms.
+    await tv.jump(149);
+    assert.deepEqual(detailReads(tv).slice(reads), [], "a row change reads nothing before it rests");
     await tv.jump(1);
-    assert.deepEqual((await marqueeArt(tv)).map(layer => layer.art), ["movie%3Am0001.svg", "movie%3Am0005.svg"], "the swap lands at the 320 ms cap");
-    await tv.jump(300);
-    // A sideways move after the cap rests 150 ms as usual, and waits for it before reading.
+    await tv.eventually(async () => detailReads(tv).slice(reads).includes("movie:m0005"), "row-change detail read");
+    await settleMarquee(tv);
+    assert.deepEqual(detailReads(tv).slice(reads), ["movie:m0005"], "the rested card is read once");
+    // A sideways move rests 150 ms as usual, and waits for it before reading.
     const before = detailReads(tv).length;
     await tv.remote(39);
     await tv.jump(0);
@@ -1037,35 +877,33 @@ journey("Home holds a row change's backdrop to Apple's 320 ms cap and starts the
     assert.equal(detailReads(tv).length, before);
 }, catalog => enrichHome(catalog, marqueeBackdrops));
 
-journey("a newer focus drops the backdrop an earlier card was still waiting for, so a later scroll cannot replay it", async tv => {
+journey("a newer focus drops the detail read an earlier card was still resting for", async tv => {
     await tv.page.emulateMedia({ reducedMotion: "no-preference" });
     await pauseTvClock(tv);
     await tv.remote(40);
     await settleMarquee(tv);
     assert.equal(await tv.focused(), "movie:m0001");
-    const content = tv.page.locator(".skyline-content");
-    // A row scroll is under way while focus moves right to m0002, then into another row before m0002 rests.
-    await content.evaluate(node => node.dispatchEvent(new Event("skyline-scroll-start")));
+    const reads = detailReads(tv).length;
+    // Focus moves right to m0002, then into another row before m0002 rests.
     await tv.page.locator('[data-section="recent/12"] [data-focus="movie:m0002"]').focus();
     await tv.jump(50);
     await tv.page.locator('[data-section="because/opaque"] [data-focus="movie:m0005"]').focus();
     await settleMarquee(tv);
-    assert.deepEqual((await marqueeArt(tv)).map(layer => layer.art), ["movie%3Am0005.svg"]);
-    await content.evaluate(node => node.dispatchEvent(new Event("skyline-scroll-start")));
+    await tv.eventually(async () => detailReads(tv).slice(reads).includes("movie:m0005"), "the rested card is read");
     await settleMarquee(tv);
     assert.deepEqual(await marqueeTitles(tv), ["Movie 0005"]);
-    assert.deepEqual((await marqueeArt(tv)).map(layer => layer.art), ["movie%3Am0005.svg"], "m0002's cancelled swap never returns");
+    assert.deepEqual(detailReads(tv).slice(reads), ["movie:m0005"], "m0002's cancelled read never starts");
 }, catalog => enrichHome(catalog, marqueeBackdrops));
 
 let cardArtGate: () => void = () => undefined;
-journey("card artwork fades in over 0.12 s once it loads, and decoded artwork paints at once", async tv => {
+journey("card artwork appears at once when it loads, with no fade, and decoded artwork paints at once", async tv => {
     await tv.page.emulateMedia({ reducedMotion: "no-preference" });
     const image = tv.page.locator(`${POSTER} .browse-art-image`);
     await image.waitFor({ state: "attached" });
     assert.equal(await image.evaluate(node => getComputedStyle(node).opacity), "0", "nothing over the placeholder until the image decodes");
     cardArtGate();
     await tv.eventually(async () => await image.evaluate(node => node.classList.contains("is-loaded")), "loaded artwork");
-    assert.deepEqual(await image.evaluate(node => { const style = getComputedStyle(node); return [style.transitionProperty, style.transitionDuration, style.transitionTimingFunction]; }), ["opacity", "0.12s", "ease-out"]);
+    assert.deepEqual(await image.evaluate(node => { const style = getComputedStyle(node); return [style.transitionDuration, style.opacity]; }), ["0s", "1"], "no motion: the loaded image is opaque at once");
     const cached = await tv.page.evaluate(src => {
         const probe = document.createElement("img");
         probe.className = "browse-art-image";
@@ -1091,45 +929,22 @@ journey("card artwork fades in over 0.12 s once it loads, and decoded artwork pa
 } });
 
 let releaseBackdrop: () => void = () => undefined;
-journey("Home's backdrop shows its ThumbHash until the image decodes, and keeps it with a film mark when the image fails", async tv => {
-    await tv.page.locator('[data-section="recent/12"] [data-focus="movie:m0003"]').focus();
-    await tv.jump(150);
-    const frame = tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-art-frame");
-    await frame.waitFor();
-    assert.equal(await frame.getAttribute("data-art"), "loading");
-    assert.equal(await frame.locator("canvas.hero-art-bitmap").count(), 1, "AsyncImageView's ThumbHash placeholder, with its backing, as one bitmap");
-    assert.equal(await frame.locator("canvas.hero-art-thumbhash").count(), 0);
-    assert.equal(await frame.evaluate(node => getComputedStyle(node, "::before").display), "none", "the backing is in the bitmap, not a second layer");
-    assert.equal(await frame.locator("canvas.hero-art-bitmap").evaluate(node => getComputedStyle(node).maskImage), "none", "the bitmap carries the art's fade itself");
-    assert.equal(await frame.locator(".skyline-backdrop").evaluate(node => getComputedStyle(node).opacity), "0");
-    releaseBackdrop();
-    await tv.eventually(async () => await frame.getAttribute("data-art") === "failed", "failed backdrop");
-    assert.equal(await frame.locator("canvas.hero-art-bitmap").count(), 1);
-    assert.equal(await frame.locator(".hero-art-missing .hero-art-glyph").count(), 1, "the .surface style's film mark");
-}, catalog => enrichHome(catalog, { "movie:m0003": { backdrop_url: "/art/held-backdrop.svg", backdrop_thumbhash: ART_HASH } }), undefined, { beforeMount: tv => {
-    const gate = new Promise<void>(resolve => { releaseBackdrop = resolve; });
-    void tv.page.route("**/art/held-backdrop.svg", async route => { await gate; await route.abort(); });
-} });
-
 type HeldDecodes = { siloHeldDecodes: { src: string; release(): void }[] };
-journey("Home reveals the marquee backdrop, title logo and card art only once each image has decoded, not on load", async tv => {
+journey("Home reveals the marquee title logo and card art only once each image has decoded, not on load, and draws no backdrop", async tv => {
     const held = (): Promise<string[]> => tv.page.evaluate(() => (window as unknown as HeldDecodes).siloHeldDecodes.map(entry => new URL(entry.src).pathname));
     const poster = tv.page.locator(`${POSTER} .browse-art-image`);
     await tv.eventually(async () => (await held()).includes("/art/decode-poster.svg"), "poster decode requested");
     assert.equal(await poster.evaluate(node => node.classList.contains("is-loaded")), false, "loaded, not yet decoded");
     await tv.page.locator('[data-section="recent/12"] [data-focus="movie:m0003"]').focus();
     await settleMarquee(tv);
-    const frame = tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-art-frame");
-    await tv.eventually(async () => (await held()).includes("/art/decode-backdrop.svg"), "backdrop decode requested");
-    assert.equal(await frame.getAttribute("data-art"), "loading", "the ThumbHash stays until the decode finishes");
-    assert.equal(await frame.locator(".skyline-backdrop").evaluate(node => getComputedStyle(node).opacity), "0");
     const logo = tv.page.locator(".skyline-marquee-layer:not(.skyline-outgoing) img.skyline-logo");
     await tv.eventually(async () => (await held()).includes("/art/decode-logo.svg"), "logo decode requested");
     assert.equal(await logo.count(), 0, "the text title stays until the logo decodes");
     await tv.page.evaluate(() => { for (const entry of (window as unknown as HeldDecodes).siloHeldDecodes) entry.release(); });
-    await tv.eventually(async () => await frame.getAttribute("data-art") === "loaded", "decoded backdrop");
     await tv.eventually(async () => await poster.evaluate(node => node.classList.contains("is-loaded")), "decoded poster");
     await logo.waitFor();
+    assert.equal(await tv.page.locator(".skyline-marquee-art").count(), 0);
+    assert.equal((await held()).includes("/art/decode-backdrop.svg"), false, "the backdrop is never loaded");
 }, catalog => enrichHome(catalog, { "movie:m0003": { backdrop_url: "/art/decode-backdrop.svg", backdrop_thumbhash: ART_HASH, logo_url: "/art/decode-logo.svg" }, "movie:m0006": { poster_url: "/art/decode-poster.svg" } }), undefined, { beforeMount: async tv => {
     await tv.page.route("**/art/decode-*.svg", route => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>' }));
     await tv.page.evaluate(() => {
@@ -1142,21 +957,6 @@ journey("Home reveals the marquee backdrop, title logo and card art only once ea
         };
         (window as unknown as HeldDecodes).siloHeldDecodes = entries;
     });
-} });
-
-let backdropAttempts = 0;
-journey("a backdrop that failed loads again when its card previews again", async tv => {
-    const card = tv.page.locator('[data-section="recent/12"] [data-focus="movie:m0003"]');
-    await card.focus();
-    await tv.jump(150);
-    const frame = tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-art-frame");
-    await tv.eventually(async () => await frame.getAttribute("data-art") === "failed", "first attempt failed");
-    await tv.page.locator('[data-focus="home"]').focus();
-    await card.focus();
-    await tv.eventually(async () => await frame.getAttribute("data-art") === "loaded", "same artwork retried");
-    assert.equal(backdropAttempts, 2);
-}, catalog => enrichHome(catalog, { "movie:m0003": { backdrop_url: "/art/flaky-backdrop.svg" } }), undefined, { beforeMount: tv => {
-    void tv.page.route("**/art/flaky-backdrop.svg", route => (++backdropAttempts === 1 ? route.abort() : route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>' })));
 } });
 
 journey("Home cards show their ThumbHash while artwork loads and keep it in place of DefaultArtwork when it fails", async tv => {
@@ -1882,7 +1682,6 @@ journey("a pending optional image probe cannot block cold Home", async tv => {
     assert.equal(await tv.focused(), focus);
     await tv.eventually(async () => tv.fake.requests.filter(request => request.path.startsWith("/home/sections")).length === 2, "cold artwork upgraded");
     assert.equal(tv.fake.requests.filter(request => request.path.startsWith("/home/sections"))[1]?.path, "/home/sections?image_size=medium&logo_width=880&backdrop_width=1344");
-    await tv.eventually(async () => (await tv.page.locator('.skyline-marquee-art:not(.skyline-outgoing) .skyline-backdrop').getAttribute("src"))?.includes("width=1344") === true, "upgraded artwork displayed");
     assert.deepEqual(await homeTitles(tv), titles, "artwork changes cannot replace content or metadata");
     assert.equal(await tv.focused(), focus);
     assert.equal(detailReads(tv).length, metadataReads, "artwork refresh reuses completed metadata");
@@ -2555,36 +2354,30 @@ journey("Hero title art scales to fit and centres in Apple's home logo slot", as
 });
 
 let heldDetailRead: { release(): void } | undefined;
-journey("Home hero waits on detail backdrop before falling back to a framed poster cover at Apple's geometry", async tv => {
+const heroArt = (tv: Tv): Promise<number> => tv.page.locator(".skyline-marquee-art, .skyline-backdrop, .skyline-cover-frame, .skyline-hero-cover").count();
+// Tizen divergence (docs/parity-decisions.md "Black browse background"): a detail read fills the marquee text only, never a backdrop or framed cover.
+journey("Home reads a focused card's detail once and draws no backdrop or framed cover from it", async tv => {
     try {
-        // movie:m0004 has a section backdrop initially; m0005 has none in section payload so its hero waits until detail answers.
         await tv.page.locator('[data-section="recent/12"] [data-focus="movie:m0002"]').focus();
         await tv.eventually(async () => (await tv.page.locator(".skyline-title").first().innerText()) === "Movie 0002", "focused m0002");
         await tv.jump(200);
-        // No flash of poster cover while the held detail read for movie:m0002 is in flight.
-        assert.equal(await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-hero-cover").count(), 0);
-        assert.equal(await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-backdrop").count(), 0);
+        await tv.eventually(async () => detailReads(tv).includes("movie:m0002"), "m0002 detail read held");
+        assert.equal(await heroArt(tv), 0, "nothing drawn while the detail read is out");
 
         heldDetailRead?.release();
         heldDetailRead = undefined;
-        await tv.eventually(async () => /\/art\/detail-m2\.svg$/.test(await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-backdrop").getAttribute("src") ?? ""), "detail backdrop shown once loaded");
+        await tv.eventually(async () => tv.pendingReplies <= tv.fake.heldReplies, "m0002 detail delivered");
+        await afterPaint(tv);
+        assert.equal(await heroArt(tv), 0, "a detail backdrop draws nothing on Home");
 
-        // movie:m0005 has neither section backdrop nor detail backdrop -> renders framed cover using poster artwork.
         const before = detailReads(tv).length;
         await tv.page.locator('[data-section="because/opaque"] [data-focus="movie:m0005"]').focus();
         assert.equal(detailReads(tv).length, before, "plain focus move triggers no extra detail read");
-        await tv.eventually(async () => await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-cover-frame").count() === 1, "framed cover renders once detail confirms no backdrop");
-        const cover = await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-cover-frame").evaluate(node => {
-            const rect = node.getBoundingClientRect();
-            const style = getComputedStyle(node);
-            return { top: rect.top, right: rect.right, width: rect.width, height: rect.height, radius: style.borderRadius };
-        });
-        assert.equal(cover.top, 170);
-        assert.ok(Math.abs(cover.right - (1920 - 150)) < 0.5, `cover trailing edge ${cover.right}`);
-        assert.ok(Math.abs(cover.width - 380 * 2 / 3) < 0.5, `cover width ${cover.width}`);
-        assert.equal(cover.height, 380);
-        assert.equal(cover.radius, "14px");
-        assert.match(await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-cover-image").getAttribute("src") ?? "", /\/art\/detail-poster-m5\.svg$/);
+        await tv.jump(200);
+        await tv.eventually(async () => detailReads(tv).slice(before).includes("movie:m0005"), "m0005 rested read");
+        await tv.eventually(async () => tv.pendingReplies <= tv.fake.heldReplies, "m0005 detail delivered");
+        await afterPaint(tv);
+        assert.equal(await heroArt(tv), 0, "no framed poster cover either");
         assert.equal(detailReads(tv).slice(before).filter(id => id === "movie:m0005").length, 1, "exactly one detail read after rest/row change");
     } finally { heldDetailRead?.release(); heldDetailRead = undefined; }
 }, catalog => {
@@ -2601,7 +2394,7 @@ journey("Home hero waits on detail backdrop before falling back to a framed post
     heldDetailRead = tv.fake.hold("/catalog/items/movie%3Am0002");
 } });
 
-journey("Home collection cards use 16 px caption spacing, centred captions, and frame their poster in the hero", async tv => {
+journey("Home collection cards use 16 px caption spacing, centred captions, and draw no hero cover", async tv => {
     const card = tv.page.locator('[data-section="franchises"] [data-focus="collection:library:c1"]');
     await card.waitFor();
     const styles = await card.evaluate(node => {
@@ -2623,7 +2416,9 @@ journey("Home collection cards use 16 px caption spacing, centred captions, and 
     assert.ok(Math.abs(styles.actualGap - 16) < 0.5, `visual gap ${styles.actualGap}`);
 
     await card.focus();
-    await tv.eventually(async () => /\/art\/coll-c1\.svg$/.test(await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-cover-image").getAttribute("src") ?? ""), "collection without backdrop shows framed cover");
+    await tv.jump(200);
+    assert.equal(await tv.focused(), "collection:library:c1");
+    assert.equal(await heroArt(tv), 0, "a collection without backdrop draws no framed cover");
 }, catalog => {
     catalog.households.get("p-owner")?.sections.push({
         id: "franchises", sectionType: "collection_posters", title: "Franchises Row", items: [],
@@ -2631,55 +2426,28 @@ journey("Home collection cards use 16 px caption spacing, centred captions, and 
     });
 });
 
-journey("failed detail lookup, episode series backfill, audiobook square cover, and RTL cover geometry", async tv => {
-    // 1. Episode with neither series_backdrop_url nor card backdrop waits for detail series_backdrop_url.
-    await tv.page.locator('[data-section="resume/opaque"] [data-focus="episode:s1e12"]').focus();
-    await tv.eventually(async () => /\/art\/ep-series\.svg$/.test(await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-backdrop").getAttribute("src") ?? ""), "episode resolves detail series backdrop");
-
-    // 2. Movie whose detail request returns 500 falls back to its poster as a framed cover instead of staying blank.
+journey("a failed detail lookup and an audiobook leave the marquee text and draw no framed cover", async tv => {
     await tv.page.locator('[data-section="because/opaque"] [data-focus="movie:m0005"]').focus();
-    await tv.eventually(async () => await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-cover-frame").count() === 1, "failed detail read falls back to framed cover");
-    assert.match(await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-cover-image").getAttribute("src") ?? "", /\/art\/m5-poster\.svg$/);
-
-    // 3. Audiobook without backdrop draws a square (380x380) framed cover, and RTL flips it to the left edge without masking .hero-art-missing.
+    await tv.jump(200);
+    await tv.eventually(async () => detailReads(tv).includes("movie:m0005"), "failed detail read started");
+    await tv.eventually(async () => tv.pendingReplies <= tv.fake.heldReplies, "failed detail read answered");
+    await afterPaint(tv);
+    assert.deepEqual(await marqueeTitles(tv), ["Movie 0005"]);
+    assert.equal(await heroArt(tv), 0, "a failed read falls back to no cover");
     await tv.page.locator('[data-section="audio/row"] [data-focus="audiobook:ab1"]').focus();
-    await tv.eventually(async () => await tv.page.locator('.skyline-marquee-art:not(.skyline-outgoing) .skyline-cover-frame[data-aspect="square"]').count() === 1, "square audiobook cover");
-    const squareBox = await tv.page.locator('.skyline-marquee-art:not(.skyline-outgoing) .skyline-cover-frame').evaluate(node => {
-        const rect = node.getBoundingClientRect();
-        return { width: rect.width, height: rect.height };
-    });
-    assert.deepEqual(squareBox, { width: 380, height: 380 });
-
-    await tv.page.evaluate(() => { document.documentElement.dir = "rtl"; });
-    await tv.page.locator('[data-focus="collection:library:c-missing"]').focus();
-    await tv.eventually(async () => await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-cover-frame .hero-art-missing").count() === 1, "missing cover renders film mark");
-    const rtlMissing = await tv.page.locator(".skyline-marquee-art:not(.skyline-outgoing) .skyline-cover-frame").evaluate(node => {
-        const rect = node.getBoundingClientRect();
-        const missing = node.querySelector(".hero-art-missing") as HTMLElement;
-        return { left: rect.left, mask: getComputedStyle(missing).maskImage };
-    });
-    assert.equal(rtlMissing.left, 150, "RTL framed cover anchors 150 px from left edge");
-    assert.equal(rtlMissing.mask, "none", "RTL framed cover missing-art mark stays unmasked");
+    await tv.jump(200);
+    assert.deepEqual(await marqueeTitles(tv), ["Book 1"]);
+    assert.equal(await heroArt(tv), 0, "no square audiobook cover");
 }, catalog => {
-    catalog.households.get("p-owner")?.sections.push(
-        { id: "audio/row", sectionType: "recently_added", title: "Audiobooks", items: ["audiobook:ab1"] },
-        { id: "coll/row", sectionType: "collection_posters", title: "Missing Art Collections", items: [], collections: [{ id: "c-missing", source: "library", title: "Missing", poster_url: "/art/404-cover.svg", item_count: 2, library_id: "12" }] },
-    );
+    catalog.households.get("p-owner")?.sections.push({ id: "audio/row", sectionType: "recently_added", title: "Audiobooks", items: ["audiobook:ab1"] });
     catalog.titles.set("audiobook:ab1", { id: "audiobook:ab1", type: "audiobook", title: "Book 1", libraryId: "12", year: 2024, poster: "/art/ab1.svg" });
-    enrichHome(catalog, {
-        "episode:s1e12": { series_backdrop_url: undefined, backdrop_url: undefined, poster_url: undefined },
-        "movie:m0005": { backdrop_url: undefined, poster_url: "/art/m5-poster.svg" },
-    });
-    enrichDetails(catalog, {
-        "episode:s1e12": { series_backdrop_url: "/art/ep-series.svg", backdrop_url: undefined },
-    });
+    enrichHome(catalog, { "movie:m0005": { backdrop_url: undefined, poster_url: "/art/m5-poster.svg" } });
     const route = catalog.route.bind(catalog);
     catalog.route = (method, path, profile, body) => {
         if (path.startsWith("/catalog/items/movie%3Am0005")) return problem(500, "internal", "Unavailable");
         return route(method, path, profile, body);
     };
 }, undefined, { beforeMount: async tv => {
-    void tv.page.route("**/art/404-cover.svg", route => route.abort());
     await tv.page.evaluate(() => { window.browseHarness.allowAudiobooks = true; });
 } });
 

@@ -156,7 +156,8 @@ export function requestHero(title: RequestTitle | MediaRequest, baseUrl: string,
     const path = metadata?.backdropPath ?? title.backdropPath;
     const reference = path?.startsWith("/") && !path.startsWith("//") ? `https://image.tmdb.org/t/p/w1280${path}` : path;
     const url = artworkUrl(reference, baseUrl);
-    if (url !== undefined) root.appendChild(heroBackdrop(url, undefined, palette, detail));
+    // Tizen divergence (docs/parity-decisions.md): the Requests hub preview follows focus, so only the detail page draws a backdrop.
+    if (detail && url !== undefined) root.appendChild(heroBackdrop(url, undefined, palette));
     const copy = el("div", "requests-hero-copy");
     // Apple's detail progress and discover hub preview exclude unavailable: the action or card says so, and nothing was requested (RequestDetailViewModel.progress, TVRequestsPage.marqueeContent).
     const titleProgress = requestProgress(title), progress = titleProgress?.display === "unavailable" && (detail || "request" in title) ? undefined : titleProgress;

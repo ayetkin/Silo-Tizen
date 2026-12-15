@@ -8,7 +8,6 @@ import { signOutSavedAccount } from "../session/core.ts";
 import { FocusHost, type FocusItem } from "./browseFocus.ts";
 import { actionButton } from "./browseViews.ts";
 import { MarqueeBackdrop, marqueeScene } from "./marqueeBackdrop.ts";
-import { systemClock } from "../api/clock.ts";
 import { el } from "./screen.ts";
 import { spinner } from "./marquee.ts";
 import { cachedBranding } from "./brandingCache.ts";
@@ -21,7 +20,7 @@ export function mountAccounts(root: HTMLElement, core: SessionCoreDeps, current:
     open: (account: SavedAccount | undefined, address?: string, inPlace?: boolean) => Promise<void> | void, back: () => void, manage = false, onCurrentSignOut?: () => void): AccountsScreen {
     const container = el("section", "accounts-screen");
     applyScreenDirection(container);
-    const backdrop = new MarqueeBackdrop(core.clock ?? systemClock);
+    const backdrop = new MarqueeBackdrop();
     // TVChangeAccountView does not write MarqueeScene. The stage stays wherever the previous
     // screen left it: 2 after Who's watching, 1 after a sign-in screen, 0 before a server answers.
     backdrop.setStage(marqueeScene.stage);

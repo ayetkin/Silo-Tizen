@@ -27,8 +27,7 @@ for (const reduced of [false, true]) {
                 await openChangeAccount(tv);
                 const rail = kind === "server" || kind === "add-server";
                 const key = kind === "server" ? baseUrl : kind === "account" ? owner : kind;
-                await assertSelectLook(tv, key, { focusScale: rail ? 1 : 1.03, heldScale: 0.98, opacity: 1,
-                    focusMs: reduced ? 0 : 120 });
+                await assertSelectLook(tv, key, { focusScale: rail ? 1 : 1.03, heldScale: 0.98, opacity: 1 });
                 if (kind === "add-server") await tv.page.locator('[data-screen="entry"]').waitFor();
                 if (kind === "add-account") {
                     await tv.page.locator('[data-screen="code"]').waitFor();
@@ -67,7 +66,7 @@ test("branding that lands after Add an account's code screen keeps Add an accoun
     });
 });
 
-test("server management rows use Settings focus and pressed motion and open on release", async () => {
+test("server management rows use Settings focus and pressed look and open on release", async () => {
     await withSignedInTv(browser, async tv => {
         await openSettingsAccounts(tv);
         const row = tv.page.locator('[data-focus="add-server"]');

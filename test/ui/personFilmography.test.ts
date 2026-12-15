@@ -189,7 +189,7 @@ journey("a refused refresh dispatch is not resent after the sign-in refreshes", 
     assert.equal(dispatches(), 1, "the queue request is sent once, like the other Silo writes");
 });
 
-journey("metadata polling that expands the hero preserves the settled card reveal", async tv => {
+journey("metadata polling that renames or expands the hero preserves the settled card reveal", async tv => {
     await tv.remote(BACK);
     let complete = false;
     let renamed = false;
@@ -207,29 +207,25 @@ journey("metadata polling that expands the hero preserves the settled card revea
     await grid(tv).first().waitFor();
     await tv.page.locator('[data-focus="filter:video"]').focus();
     await tv.page.locator(".browse").evaluate(node => { node.scrollTop = 0; });
-    // Reduced motion scrolls at once, so only normal motion exercises the unchanged-target guard in SkylineScroll.move.
     await tv.page.emulateMedia({ reducedMotion: "no-preference" });
 
-    // A poll answer that changes only the name repaints the grid mid-scroll with the same reveal target; the scroll must not restart.
+    // Scrolls land at once (no motion outside the player). A poll answer that changes only the name repaints the grid
+    // with the same reveal target, so focus and the settled scroll must hold.
     renamed = true;
     let release = (): void => undefined;
     gate = new Promise<void>(resolve => { release = resolve; });
     const pollReads = polls;
     await tv.jump(3000);
     await tv.eventually(async () => polls === pollReads + 1, "held metadata poll");
-    await tv.page.clock.pauseAt((await tv.page.evaluate(() => Date.now())) + 1000);
     await tv.page.keyboard.press("ArrowDown");
-    await tv.page.clock.runFor(96);
-    const partial = await tv.page.locator(".browse").evaluate(node => node.scrollTop);
+    const settled = await tv.page.locator(".browse").evaluate(node => node.scrollTop);
+    const moved = await tv.focused();
+    assert.ok(settled > 0, `the scroll lands at once: ${settled}`);
     release();
     await tv.page.getByText("River Vold", { exact: true }).first().waitFor();
-    await tv.page.clock.runFor(112);
-    const arrived = await tv.page.locator(".browse").evaluate(node => node.scrollTop);
-    await tv.page.clock.runFor(1000);
-    const settled = await tv.page.locator(".browse").evaluate(node => node.scrollTop);
-    assert.ok(partial > 0 && partial < settled, `the scroll is still moving when the poll repaints: ${partial} of ${settled}`);
-    assert.equal(arrived, settled, "a repaint with the same reveal target leaves the running scroll on its original schedule");
-    await tv.page.clock.resume();
+    await afterPaint(tv);
+    assert.equal(await tv.page.locator(".browse").evaluate(node => node.scrollTop), settled, "a repaint with the same reveal target leaves the scroll where it landed");
+    assert.equal(await tv.focused(), moved);
 
     const id = await tv.focused();
     const before = await tv.page.evaluate(() => ({ bottom: document.activeElement?.getBoundingClientRect().bottom ?? 0, hero: document.querySelector(".details-person-hero")?.getBoundingClientRect().height ?? 0 }));
@@ -986,7 +982,10 @@ journey("filmography filter controls occupy their own space above the grid", asy
     assert.ok(bounds.filtersTop >= bounds.headingBottom, "Person filters must not overlap the heading");
     assert.ok(bounds.gridTop >= bounds.filtersBottom, "filters reserve space before the cards");
     const reads = queries(tv).length;
-    for (const key of ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp", "ArrowUp", "ArrowUp", "ArrowUp", "ArrowUp"]) {
+    for (const [step, key] of ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp", "ArrowUp", "ArrowUp", "ArrowUp", "ArrowUp"].entries()) {
+        // Scrolls land at once, and the near-end IntersectionObserver reports only on a rendered frame. Hold the
+        // deepest scroll until it does, as a remote's key repeat would; a burst of keys can skip every frame.
+        if (step === 4) await tv.eventually(async () => queries(tv).length > reads, "near-end page read");
         await tv.page.keyboard.press(key);
         await tv.jump(250);
         const rect = await tv.page.evaluate(() => {
@@ -995,6 +994,7 @@ journey("filmography filter controls occupy their own space above the grid", asy
         });
         assert.ok(rect.top >= 0 && rect.bottom <= 1080, `remote focus remains in the viewport after ${key}: ${JSON.stringify(rect)}`);
     }
+    await afterPaint(tv);
     assert.equal(queries(tv).length, reads + 1, "scrolling into the final eight rows loads one additional page");
 });
 

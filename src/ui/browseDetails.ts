@@ -35,8 +35,6 @@ import { centredDialog } from "./confirmationDialog.ts";
 import { choiceFromDetail } from "./watchPartyChoice.ts";
 
 export const detailPalette = new Map<string, Tints>();
-/** TVDecodedLogoTitle's easeInOut(duration: 0.2). */
-const LOGO_CROSSFADE_MS = 200;
 /** Logo URLs that have decoded on a visible Details page. Later paints of the same visit seed that image, as TVDecodedLogoTitle does from the pipeline cache (silo-apple e28300c61f044a9322f588203c8819d6f06e6197, TVDetailHero.swift). */
 const decodedTitleLogos = new Set<string>();
 
@@ -264,15 +262,8 @@ export function decodedLogoTitle(holder: HTMLElement, logo: string | undefined, 
         if (!allowed() || !holder.isConnected || holder.closest("[hidden]") !== null) return;
         decodedTitleLogos.add(logo);
         if (image.parentElement === holder) return;
-        const outgoing = Array.from(holder.childNodes);
+        // Tizen divergence (docs/parity-decisions.md): the logo replaces the text title at once, without a crossfade.
         holder.replaceChildren(image);
-        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        image.classList.add("details-logo-enter");
-        const exit = el("span", "details-title-exit");
-        exit.setAttribute("aria-hidden", "true");
-        exit.append(...outgoing);
-        holder.append(exit);
-        setTimeout(() => exit.remove(), LOGO_CROSSFADE_MS);
     });
     image.addEventListener("error", () => {
         onError?.();
@@ -369,7 +360,7 @@ function retainedHero(detail: ItemDetail, context: ViewContext, hideBackdrop: bo
     }
     const layout = el("div", "details-hero");
     layout.dataset.mediaType = detail.type;
-    const background = heroBackdrop(backdrop, detail.backdropThumbhash, detailPalette, true, true);
+    const background = heroBackdrop(backdrop, detail.backdropThumbhash, detailPalette, true);
     const frame = background.querySelector<HTMLElement>(".skyline-art-frame");
     if (hideBackdrop && frame !== null) blurEpisodeStill(frame);
     const wash = background.querySelector<HTMLElement>(".skyline-tint-wash")!;

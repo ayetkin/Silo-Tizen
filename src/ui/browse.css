@@ -1,3 +1,5 @@
+/* Tizen divergence (docs/parity-decisions.md): nothing here animates except loading spinners. Focus, panels, routes and images
+   switch at once, since every transition re-rastered on a CPU-raster TV. Comments that cite Apple's durations record the source. */
 /* Server-provided text (titles, names, overviews, captions) takes its base direction from its own first strong letter, as SwiftUI's Text does: in a
    right-to-left page "10 Cloverfield Lane" would otherwise read "Cloverfield Lane 10". Plaintext also aligns a start-aligned line by that letter (a Latin title would
    jump to the left), but Apple aligns by the layout (it sits on the right, reading left to right), so the line is aligned right explicitly. :where keeps this at one class
@@ -16,9 +18,9 @@
 .section-catalog-count { margin: 42px auto 0; font-size: 22px; line-height: 26px; color: var(--silo-secondary); }
 .browse-grid.section-catalog-grid { grid-template-columns: repeat(var(--section-columns, 6), minmax(0, 1fr)); column-gap: 40px; row-gap: 60px; justify-items: center; width: 1664px; margin: 48px auto; padding: 0 0 48px; }
 .section-catalog-title + .section-catalog-grid { margin-top: 116px; }
-.section-catalog-grid .browse-card { width: calc(260px * var(--section-scale, 1)); margin: 0; padding: 0; border: 0; border-radius: 0; transition: none; }
+.section-catalog-grid .browse-card { width: calc(260px * var(--section-scale, 1)); margin: 0; padding: 0; border: 0; border-radius: 0; }
 .section-catalog-grid .browse-card:focus { transform: none; box-shadow: none; }
-.section-catalog-grid .browse-art { width: calc(260px * var(--section-scale, 1)); height: calc(390px * var(--section-scale, 1)); border-radius: 12px; transition: transform 150ms ease-out; }
+.section-catalog-grid .browse-art { width: calc(260px * var(--section-scale, 1)); height: calc(390px * var(--section-scale, 1)); border-radius: 12px; }
 .section-catalog-grid .browse-card-title { margin: 22px 0 4px; padding: 0; font-size: 24px; line-height: 29px; font-weight: 500; color: rgba(237,237,237,.45); }
 .section-catalog-grid .browse-card-subtitle { margin: 0; padding: 0; font-size: 20px; line-height: 24px; font-weight: 400; color: rgba(237,237,237,.32); }
 .section-catalog-state { display: flex; align-items: center; justify-content: center; min-height: 760px; outline: none; }
@@ -37,7 +39,6 @@
 @property --settings-row-focus-scale { syntax: "<number>"; inherits: false; initial-value: 1; }
 :is(.settings-categories .browse-button, .settings-pane .browse-button, .acknowledgements-actions .browse-button, .accounts-settings > button, .watch-party-options .watch-party-option) {
     transform: scale(var(--settings-row-focus-scale));
-    transition: --settings-row-focus-scale 120ms ease-out;
 }
 :is(.settings-categories .browse-button, .settings-pane .browse-button, .acknowledgements-actions .browse-button, .accounts-settings > button, .watch-party-options .watch-party-option):focus {
     --settings-row-focus-scale: 1.012;
@@ -45,10 +46,6 @@
 }
 :is(.settings-categories .browse-button, .settings-pane .browse-button, .acknowledgements-actions .browse-button, .accounts-settings > button, .watch-party-options .watch-party-option)[data-pressed] {
     transform: scale(.98);
-    transition: none;
-}
-@media (prefers-reduced-motion: reduce) {
-    :is(.settings-categories .browse-button, .settings-pane .browse-button, .acknowledgements-actions .browse-button, .accounts-settings > button, .watch-party-options .watch-party-option) { transition: none; }
 }
 
 .settings-scope { margin: -12px 0 40px; color: var(--silo-secondary); font-size: 26px; }
@@ -207,7 +204,7 @@
 .details-hero[data-media-type="series"] .details-editorial .browse-actions { margin-top: 6px; }
 .details-director { font-size: 23px; line-height: 28px; margin-bottom: 14px; }
 .details-editorial .browse-actions { display: flex; align-items: center; gap: 18px; }
-:is(.details-editorial, .audiobook-actions) .details-action { display: inline-flex; align-items: center; justify-content: center; gap: 18px; flex-shrink: 0; box-sizing: border-box; height: 76px; margin: 0; border: 0; border-radius: 38px; transition: transform .12s ease-out; }
+:is(.details-editorial, .audiobook-actions) .details-action { display: inline-flex; align-items: center; justify-content: center; gap: 18px; flex-shrink: 0; box-sizing: border-box; height: 76px; margin: 0; border: 0; border-radius: 38px; }
 .details-action svg { width: 32px; height: 32px; flex-shrink: 0; }
 /* TVPrimaryPillButton in TVDetailActionRow (TVDetailActions.swift:53-56, 714): fixed 340 width, 22 inset, 16 spacing, 36 icon frame, 29 pt title. */
 .details-editorial .details-play:not(.box-set-play) { width: 340px; padding: 0 22px; gap: 16px; font-size: calc(29px * var(--silo-sf-cap-scale)); white-space: nowrap; }
@@ -216,7 +213,6 @@
    1.025 focused (:774-777) and that focus scale times 0.98 held (:769-772), easeOut fastDuration (:745). The press is the individual
    `scale` property, so it multiplies the focus transform. Box set Play stabilizes its focus motion, so it presses from 1 (:770).
    TVCirclePillSurface presses to 0.95 (:381). */
-.details-editorial .details-play { transition: transform .12s ease-out, scale var(--silo-fast) ease-out; }
 .details-editorial .details-play:not(.box-set-play):focus { transform: scale(1.025); }
 .details-editorial .details-play:is(:active, [data-pressed]) { scale: .98; }
 /* Box set Play is TVPrimaryPillButton with stabilizesFocusMotion (TVDetailActions.swift:53-67,674,691-694).
@@ -233,9 +229,9 @@
 .details-hero[data-media-type="box-set"] .box-set-facts > :not(:first-child)::before { content: "·"; margin-inline-end: 14px; font-size: calc(22px * var(--silo-sf-cap-scale)); font-weight: 600; color: rgba(255,255,255,.45); }
 .details-hero[data-media-type="box-set"] .details-playback-summary { margin-top: 0; margin-bottom: 20px; opacity: 0; }
 /* TVCirclePillSurface (TVDetailActions.swift:340-381): a 76 circle that widens to a pill over 0.28 s, the title fading in 0.06 s later. */
-:is(.details-editorial, .audiobook-actions) .details-circle { min-width: 76px; padding: 0; gap: 0; transition: padding .28s ease-in-out, transform .12s ease-out; }
-.details-circle .details-action-label { max-width: 0; margin-inline-start: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width .28s ease-in-out, margin-inline-start .28s ease-in-out, opacity .08s ease-in; }
-.details-circle:is(:focus, [aria-expanded="true"]) .details-action-label { max-width: 320px; margin-inline-start: 14px; opacity: 1; transition: max-width .28s ease-in-out, margin-inline-start .28s ease-in-out, opacity .18s ease-out .06s; }
+:is(.details-editorial, .audiobook-actions) .details-circle { min-width: 76px; padding: 0; gap: 0; }
+.details-circle .details-action-label { max-width: 0; margin-inline-start: 0; overflow: hidden; white-space: nowrap; opacity: 0; }
+.details-circle:is(:focus, [aria-expanded="true"]) .details-action-label { max-width: 320px; margin-inline-start: 14px; opacity: 1; }
 :is(.details-editorial, .audiobook-actions) .details-circle:is(:active, [data-pressed]) { transform: scale(.95); }
 .details-external-rating { display: inline-flex; align-items: center; gap: 10px; margin: 0 14px; }
 .details-external-rating img { width: 54px; height: 20px; }
@@ -308,12 +304,11 @@
 .person-portrait-thumbhash,
 .person-portrait-photo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 .person-portrait-photo { opacity: 0; }
-.person-portrait[data-person-portrait="loaded"] .person-portrait-photo { opacity: 1; transition: opacity var(--silo-fast) ease-out; }
+.person-portrait[data-person-portrait="loaded"] .person-portrait-photo { opacity: 1; }
 .person-portrait-initials { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; font-size: calc(84px * var(--silo-sf-cap-scale)); font-weight: 600; letter-spacing: .2px; color: var(--silo-secondary); }
 .person-portrait-missing { position: absolute; left: 50%; top: 50%; width: 72px; height: 56px; margin: -28px 0 0 -36px; border: 4px solid rgba(237, 237, 237, 0.3); border-radius: 8px; }
 
 .browse,
-.skyline-route-outgoing,
 .watch-party-panel-overlay {
     box-sizing: border-box;
     width: 1920px;
@@ -447,9 +442,6 @@
 .browse *,
 .browse *::before,
 .browse *::after,
-.skyline-route-outgoing *,
-.skyline-route-outgoing *::before,
-.skyline-route-outgoing *::after,
 .watch-party-panel-overlay *,
 .watch-party-panel-overlay *::before,
 .watch-party-panel-overlay *::after {
@@ -670,9 +662,6 @@
 .browse[data-view="requests:media"] > .browse-text, .browse[data-view="requests:request"] > .browse-text { position: relative; z-index: 1; margin-inline-start: 100px; }
 .browse[data-view="requests:media"] > .browse-text, .browse[data-view="requests:request"] > .browse-text { font-size: calc(22px * var(--silo-sf-cap-scale)); line-height: 27px; }
 .browse[data-view="requests:media"] > .browse-actions .browse-button, .browse[data-view="requests:request"] > .browse-actions .browse-button { font-size: calc(28px * var(--silo-sf-cap-scale)); line-height: 34px; font-weight: 600; }
-@media (prefers-reduced-motion: reduce) {
-    .requests-rail .browse-art { transition: none; }
-}
 
 .browse-button {
     display: inline-block;
@@ -789,8 +778,8 @@
     object-fit: cover;
     opacity: 0;
 }
-.browse-art-image.is-loaded { opacity: 1; transition: opacity var(--silo-fast) ease-out; }
-.browse-art-image.is-cached { opacity: 1; transition: none; }
+.browse-art-image.is-loaded { opacity: 1; }
+.browse-art-image.is-cached { opacity: 1; }
 
 /* Apple EpisodeSpoilerBlur.radius is 24. The image grows by that radius on every side (48px) so the blur fringe falls outside the clip, matching SwiftUI blur(radius:opaque: true). */
 .episode-spoiler-blur > .browse-art-image,
@@ -963,7 +952,7 @@
 .home-loading:focus { outline: none; }
 .skyline-preview { padding-top: 545px; }
 /* The bar dims with easeInOut(SiloTheme.normalDuration) (silo-apple 7e478b2 `tvOS/Navigation/TVTopMenuBar.swift:246`, `Theme/SiloTheme.swift:167`). */
-.browse-nav { position: fixed; z-index: 5; top: 56px; left: 88px; width: 1744px; height: 64px; display: flex; align-items: center; margin: 0; transition: opacity 200ms ease-in-out; }
+.browse-nav { position: fixed; z-index: 5; top: 56px; left: 88px; width: 1744px; height: 64px; display: flex; align-items: center; margin: 0; }
 .skyline-muted { opacity: .7; }
 .skyline-wordmark { display: block; width: 96px; height: auto; }
 .skyline-tabs { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: calc(100% - 300px); }
@@ -979,8 +968,7 @@
    (SiloTheme.swift:189, TVTopMenuBar.swift:440,508-512). TVTopMenuCapsuleChrome springs on focus,
    spring(response: 0.35, dampingFraction: 0.85), which this curve follows within 1.6%; a selection change alone eases
    over 0.18 s (TVTopMenuBar.swift:762-763, SiloTheme.swift:173). */
-.browse-nav .browse-button { height: 56px; margin: 0; margin-inline-end: 8px; padding: 0 28px; border: 1px solid transparent; border-radius: 40px; background: transparent; color: rgba(255,255,255,.62); font-size: calc(26px * var(--silo-sf-cap-scale)); font-weight: 600; transition: background-color 320ms cubic-bezier(.3,.25,.2,1.02), border-color 320ms cubic-bezier(.3,.25,.2,1.02), color 320ms cubic-bezier(.3,.25,.2,1.02); }
-.browse-nav .browse-button[data-selection-motion] { transition-duration: 180ms; transition-timing-function: ease-in-out; }
+.browse-nav .browse-button { height: 56px; margin: 0; margin-inline-end: 8px; padding: 0 28px; border: 1px solid transparent; border-radius: 40px; background: transparent; color: rgba(255,255,255,.62); font-size: calc(26px * var(--silo-sf-cap-scale)); font-weight: 600; }
 .browse-nav .browse-button[aria-current="page"], .browse-nav .browse-button[aria-expanded="true"] { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.1); color: #fff; }
 .browse .browse-button:focus { background: #fff; color: #000; box-shadow: none; border-color: #fff; }
 .browse-nav .skyline-search, .browse-nav .skyline-profile { position: relative; width: 58px; height: 58px; padding: 0; margin-inline: 22px 0; }
@@ -993,9 +981,9 @@
 .skyline-search::after { content: ""; position: absolute; width: 11.5px; height: 4px; border-radius: 2px; background: currentColor; transform: rotate(45deg); left: 31.75px; top: 34.5px; }
 /* The avatar keeps its white 18% disc and white initial when focused; focus adds only a 3 pt ring and a 1.05 scale,
    both on the spring (TVTopMenuBar.swift:603-618). */
-.browse-nav .skyline-profile, .browse-nav .skyline-profile:focus { border-radius: 50%; border-color: transparent; background: rgba(255,255,255,.18); color: #fff; transition: transform 320ms cubic-bezier(.3,.25,.2,1.02); }
+.browse-nav .skyline-profile, .browse-nav .skyline-profile:focus { border-radius: 50%; border-color: transparent; background: rgba(255,255,255,.18); color: #fff; }
 .browse-nav .skyline-profile:focus { outline: none; transform: scale(1.05); }
-.browse-nav .skyline-profile::after { content: ""; position: absolute; inset: 0; z-index: 1; border: 0 solid #fff; border-radius: 50%; pointer-events: none; transition: border-width 320ms cubic-bezier(.3,.25,.2,1.02); }
+.browse-nav .skyline-profile::after { content: ""; position: absolute; inset: 0; z-index: 1; border: 0 solid #fff; border-radius: 50%; pointer-events: none; }
 .browse-nav .skyline-profile:focus::after { border-width: 3px; }
 @media (prefers-reduced-motion: reduce) { .browse-nav .skyline-profile:focus { transform: none; } }
 .skyline-profile-name { margin: 8px 18px 16px; font-size: 23px; overflow-wrap: break-word; }
@@ -1006,7 +994,7 @@
 .navigation-avatar-fallback { font-size: calc(var(--avatar-size) * .34); font-weight: 600; }
 .navigation-avatar-person { width: calc(var(--avatar-size) * .297); height: calc(var(--avatar-size) * .323); fill: currentColor; color: var(--silo-secondary); }
 .navigation-avatar-emoji .navigation-avatar-fallback { font-size: calc(var(--avatar-size) * .45); font-weight: 400; }
-:is(.skyline-selector, .skyline-selector-leaving) .skyline-menu-header, .skyline-menu-header { padding: 8px 16px 10px; color: rgba(255,255,255,.38); font-family: var(--silo-mono); font-size: 14px; line-height: 18px; letter-spacing: 3.64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skyline-selector .skyline-menu-header, .skyline-menu-header { padding: 8px 16px 10px; color: rgba(255,255,255,.38); font-family: var(--silo-mono); font-size: 14px; line-height: 18px; letter-spacing: 3.64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .skyline-menu-icon { width: 30px; height: 24px; flex-shrink: 0; }
 /* navigationIcon.ts menuIcon: a filled glyph keeps the line icon's box but may overrun it, as SF Symbols overrun their frame. */
 .skyline-menu-icon-filled { overflow: visible; }
@@ -1020,70 +1008,51 @@
 /* SF Mono 14 tracked 1.4, 2 pt under the name (TVTopMenuBar.swift:1235-1245 at silo-apple 5780c84). Roboto Mono advances 0.6em to SF Mono's 0.618em, so the line adds the 0.25 px difference. */
 .skyline-profile-server { margin-top: 2px; font-family: var(--silo-mono); font-size: 14px; line-height: 17px; letter-spacing: 1.65px; color: rgba(255,255,255,.38); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .skyline-menu-divider { height: 1px; background: rgba(255,255,255,.12); margin: 10px 12px; }
-:is(.skyline-selector, .skyline-selector-leaving) .skyline-destructive { color: #ff453a; }
-:is(.skyline-selector, .skyline-selector-leaving) .skyline-destructive:focus { background: #fff; color: #000; }
-:is(.skyline-selector, .skyline-selector-leaving) { position: fixed; z-index: 6; top: 132px; width: 460px; max-height: 860px; overflow-y: auto; padding: 14px; border-radius: 22px; background: rgba(22,23,27,.96); box-shadow: 0 20px 60px #000; }
+.skyline-selector .skyline-destructive { color: #ff453a; }
+.skyline-selector .skyline-destructive:focus { background: #fff; color: #000; }
+.skyline-selector { position: fixed; z-index: 6; top: 132px; width: 460px; max-height: 860px; overflow-y: auto; padding: 14px; border-radius: 22px; background: rgba(22,23,27,.96); box-shadow: 0 20px 60px #000; }
 .skyline-selector[hidden] { display: none; }
-:is(.skyline-dropdown-scrim, .skyline-dropdown-scrim-leaving) { position: fixed; top: 0; left: 0; width: 1920px; height: 1080px; z-index: 4; background: rgba(0,0,0,.55); animation: skyline-appear 150ms ease-out; }
+.skyline-dropdown-scrim { position: fixed; top: 0; left: 0; width: 1920px; height: 1080px; z-index: 4; background: rgba(0,0,0,.55); }
 .skyline-dropdown-scrim[hidden] { display: none; }
-.skyline-selector { animation: skyline-panel 180ms ease-out; }
 /* TVSkylinePanelChrome (TVTopMenuBar.swift:786-820): a top-lit #23252C 92% to #141519 95% gradient over the page, a
    frosted material, a 1 pt white 22% to 5% hairline, and contact and ambient shadows (radius 8 y 4 at 35%, radius 40
    y 24 at 55%; CSS blur is twice the radius). The panel scales from 0.96 under its anchor with easeOut(0.12)
    (TVMainTabView.swift:622-633, SiloTheme.swift:233); skyline.ts sets the origin. */
 .skyline-panel:not([data-confirmation]), .browse-sort-panel, .browse-filter-panel { background: linear-gradient(rgba(35,37,44,.92), rgba(20,21,25,.95)); box-shadow: 0 4px 16px rgba(0,0,0,.35), 0 24px 80px rgba(0,0,0,.55); backdrop-filter: blur(30px); }
-.skyline-panel:not([data-confirmation]) { animation: skyline-panel 120ms ease-out; }
 :is(.skyline-panel:not([data-confirmation]), .browse-sort-panel, .browse-filter-panel)::before { content: ""; position: absolute; inset: 0; padding: 1px; border-radius: inherit; background: linear-gradient(rgba(255,255,255,.22), rgba(255,255,255,.05)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; pointer-events: none; }
-/* The flyout only fades in, easeInOut(0.16) (tvOS/Navigation/TVCascadeSelector.swift:151-164, SiloTheme.swift:257). */
-.skyline-panel.skyline-flyout { animation: skyline-appear 160ms ease-in-out; }
-@keyframes skyline-panel { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
-/* skyline.ts leave(): copies of a closing panel run the open motion backwards; the confirmation and its scrim fade over 0.2 s. */
 /* Drop backdrop-filter on the fading 120 ms ghost copy so switching tabs never runs two 30 px GPU blurs simultaneously (#846, #960). */
-.skyline-leaving > .skyline-panel-leaving { pointer-events: none; backdrop-filter: none; -webkit-backdrop-filter: none; will-change: transform, opacity; animation: skyline-panel-leave 120ms ease-out forwards; }
-.skyline-leaving > .skyline-panel-leaving:is([data-confirmation], .skyline-dropdown-scrim-leaving) { animation: skyline-leave 200ms ease-out forwards; }
-@keyframes skyline-panel-leave { to { opacity: 0; transform: scale(.96); } }
-/* The top bar's sign-out confirmation and its scrim fade in over easeOut(0.2) (AccountRemovalConfirmation.swift:31,34). */
-.skyline-root > .skyline-selector.skyline-panel[data-confirmation], .skyline-root > .skyline-dropdown-scrim[data-confirmation] { animation-duration: 200ms; }
-:is(.skyline-flyout, .skyline-flyout-leaving) { width: 300px; border-radius: 18px; }
-:is(.skyline-selector, .skyline-selector-leaving) .browse-button[aria-checked="true"]:not(:focus) { background: rgba(255,255,255,.14); }
-:is(.skyline-selector, .skyline-selector-leaving) .browse-button { display: block; width: 100%; margin: 0; padding: 16px 18px; font-size: 22px; border: 0; background: transparent; color: #ededed; white-space: normal; overflow-wrap: break-word; text-align: start; }
-:is(.skyline-selector, .skyline-selector-leaving) .browse-button.skyline-menu-item { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 14px 16px; line-height: 26px; font-weight: 600; }
+.skyline-flyout { width: 300px; border-radius: 18px; }
+.skyline-selector .browse-button[aria-checked="true"]:not(:focus) { background: rgba(255,255,255,.14); }
+.skyline-selector .browse-button { display: block; width: 100%; margin: 0; padding: 16px 18px; font-size: 22px; border: 0; background: transparent; color: #ededed; white-space: normal; overflow-wrap: break-word; text-align: start; }
+.skyline-selector .browse-button.skyline-menu-item { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 14px 16px; line-height: 26px; font-weight: 600; }
 /* .padding(14).frame(width: 460): the padding is inside the 460 (TVTopMenuBar.swift:1040-1041, :1216-1217). */
-:is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="for_you"], :is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="profile"] { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+.skyline-selector[data-menu-kind="for_you"], .skyline-selector[data-menu-kind="profile"] { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
 /* TVSkylinePanelHeader: 14 pt monospaced, tracking 0.26 × size (TVTopMenuBar.swift:833-834; SiloTheme.swift:218). */
-:is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="for_you"] .skyline-menu-header { padding-bottom: 2px; font-size: calc(14px * var(--silo-sf-cap-scale)); letter-spacing: calc(14px * var(--silo-sf-cap-scale) * .26); }
-:is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="for_you"] .skyline-menu-item, :is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="profile"] .skyline-menu-item { min-height: 54px; }
-:is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="profile"] .skyline-profile-header { margin-bottom: 0; }
+.skyline-selector[data-menu-kind="for_you"] .skyline-menu-header { padding-bottom: 2px; font-size: calc(14px * var(--silo-sf-cap-scale)); letter-spacing: calc(14px * var(--silo-sf-cap-scale) * .26); }
+.skyline-selector[data-menu-kind="for_you"] .skyline-menu-item, .skyline-selector[data-menu-kind="profile"] .skyline-menu-item { min-height: 54px; }
+.skyline-selector[data-menu-kind="profile"] .skyline-profile-header { margin-bottom: 0; }
 /* TVProfileDropdown.actionButton (TVTopMenuBar.swift:1264-1285 at silo-apple 5780c84): 22 pt semibold SF Pro draws a 27 pt line, so with 14 pt padding a row is 55 tall and the 10 pt stack spacing makes a 65 px pitch. */
-:is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="profile"] .skyline-menu-item { min-height: 55px; line-height: 27px; }
-:is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="profile"] .skyline-menu-divider { flex-shrink: 0; margin: 0 12px; }
-:is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="library"] .browse-button[role="menuitem"], :is(.skyline-selector, .skyline-selector-leaving):is(.skyline-flyout, .skyline-flyout-leaving) .browse-button.skyline-menu-item { font-size: 20px; line-height: 24px; min-height: 50px; padding: 13px 16px; border-radius: 12px; gap: 12px; color: rgba(255,255,255,.86); }
-:is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="library"] [role="menuitem"] .skyline-menu-icon, :is(.skyline-flyout, .skyline-flyout-leaving) .skyline-menu-icon { width: 26px; height: 18px; }
-:is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="library"] .browse-button[role="menuitemradio"] { padding: 16px 18px; min-height: 58px; border-radius: 14px; color: rgba(255,255,255,.9); }
+.skyline-selector[data-menu-kind="profile"] .skyline-menu-item { min-height: 55px; line-height: 27px; }
+.skyline-selector[data-menu-kind="profile"] .skyline-menu-divider { flex-shrink: 0; margin: 0 12px; }
+.skyline-selector[data-menu-kind="library"] .browse-button[role="menuitem"], .skyline-selector.skyline-flyout .browse-button.skyline-menu-item { font-size: 20px; line-height: 24px; min-height: 50px; padding: 13px 16px; border-radius: 12px; gap: 12px; color: rgba(255,255,255,.86); }
+.skyline-selector[data-menu-kind="library"] [role="menuitem"] .skyline-menu-icon, .skyline-flyout .skyline-menu-icon { width: 26px; height: 18px; }
+.skyline-selector[data-menu-kind="library"] .browse-button[role="menuitemradio"] { padding: 16px 18px; min-height: 58px; border-radius: 14px; color: rgba(255,255,255,.9); }
 /* TVCascadeSelector.libraryRows: six rows of (22 + 16 x 2 + 6) pt, then the list scrolls under a fixed header. */
 .skyline-menu-list { position: relative; max-height: 360px; overflow-y: auto; scrollbar-width: none; }
 .skyline-menu-list::-webkit-scrollbar { display: none; }
 /* TVProfileMenuButtonBody: 22 pt semibold label; a press drops to 0.75 opacity, easeOut(0.12) (TVTopMenuBar.swift:1066, :1323, :1327; SiloTheme.swift:164, :217). */
-:is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="for_you"] .skyline-menu-item, :is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="profile"] .skyline-menu-item { border-radius: 14px; color: rgba(255,255,255,.86); font-size: calc(22px * var(--silo-sf-cap-scale)); transition: opacity 120ms ease-out; }
+.skyline-selector[data-menu-kind="for_you"] .skyline-menu-item, .skyline-selector[data-menu-kind="profile"] .skyline-menu-item { border-radius: 14px; color: rgba(255,255,255,.86); font-size: calc(22px * var(--silo-sf-cap-scale)); }
 .skyline-selector[data-menu-kind="for_you"] .skyline-menu-item[data-pressed], .skyline-selector[data-menu-kind="profile"] .skyline-menu-item[data-pressed] { opacity: .75; }
-@media (prefers-reduced-motion: reduce) { :is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind] .skyline-menu-item { transition: none; } }
-:is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="for_you"] .skyline-menu-icon, :is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind="profile"] .skyline-menu-icon { height: 20px; }
-:is(.skyline-selector, .skyline-selector-leaving) .browse-button:focus { background: #fff; color: #000; }
-:is(.skyline-selector, .skyline-selector-leaving) .browse-button.skyline-destructive { color: rgba(255,69,58,.9); }
-:is(.skyline-selector, .skyline-selector-leaving)[data-menu-kind] .browse-button:focus, :is(.skyline-selector, .skyline-selector-leaving).skyline-flyout .browse-button:focus { background: #fff; color: #000; }
-:is(.skyline-selector, .skyline-selector-leaving) .browse-button.skyline-destructive:focus { background: #fff; color: #000; }
+.skyline-selector[data-menu-kind="for_you"] .skyline-menu-icon, .skyline-selector[data-menu-kind="profile"] .skyline-menu-icon { height: 20px; }
+.skyline-selector .browse-button:focus { background: #fff; color: #000; }
+.skyline-selector .browse-button.skyline-destructive { color: rgba(255,69,58,.9); }
+.skyline-selector[data-menu-kind] .browse-button:focus, .skyline-selector.skyline-flyout .browse-button:focus { background: #fff; color: #000; }
+.skyline-selector .browse-button.skyline-destructive:focus { background: #fff; color: #000; }
 .skyline-marquee { position: fixed; top: 218px; inset-inline-start: 88px; width: 880px; height: 280px; pointer-events: none; }
-/* The text layer swaps with no animation; the backdrop layer under it crossfades easeInOut(0.24)
-   (silo-apple 85679e7 TVRootHeroBackdrop.swift:160, :188-191; SiloTheme.swift:304). */
+/* The text layer swaps with no animation. Tizen draws no backdrop under it: the page stays black (docs/parity-decisions.md). */
 .skyline-marquee-layer { position: absolute; bottom: 0; inset-inline-start: 0; width: 880px; }
-/* Always a stacking context at the art's depth: the fade's opacity would otherwise make it one above the shared top scrim until the animation ends. */
-.skyline-marquee-art { position: absolute; z-index: -2; }
-.skyline-art-enter { animation: skyline-appear 240ms ease-in-out; }
-.skyline-wash-enter { animation: skyline-appear 700ms ease-in-out; }
-.skyline-art-leave { animation: skyline-leave 240ms ease-in-out forwards; }
-.skyline-backdrop, .skyline-scrim { position: fixed; top: 0; left: 0; width: 1920px; height: 1080px; z-index: -2; }
+.skyline-backdrop { position: fixed; top: 0; left: 0; width: 1920px; height: 1080px; z-index: -2; }
 .skyline-backdrop { object-fit: cover; }
-.skyline-scrim { z-index: -1; background: linear-gradient(0deg, #000 10%, rgba(0,0,0,.4) 54%, rgba(0,0,0,.42)), linear-gradient(90deg, rgba(0,0,0,.8), transparent); }
 .skyline-library { padding-top: 510px; }
 .skyline-library .skyline-marquee { top: 246px; height: 250px; }
 .skyline-library .skyline-title { font-size: calc(66px * var(--silo-sf-cap-scale)); max-height: calc(136px * var(--silo-sf-cap-scale)); }
@@ -1142,11 +1111,6 @@ svg.library-empty-icon { width: auto; }
 /* ProgressBar.swift: 3pt, radius 2, white 20% track, siloOnSurface fill. The art's overflow clips it to the 12pt card corner. */
 .skyline-progress { position: absolute; bottom: 0; left: 0; right: 0; height: 3px; border-radius: 2px; background: rgba(255,255,255,.2); }
 .skyline-progress-fill { display: block; height: 100%; border-radius: 2px; background: #ededed; }
-.skyline-route-outgoing { position: fixed; top: 0; left: 0; pointer-events: none; z-index: 3; animation: skyline-leave var(--silo-page) ease-out forwards; }
-.skyline-content-enter { animation: skyline-appear var(--silo-page) ease-out both; }
-.skyline-content-drift { animation: skyline-content-rise var(--silo-page) ease-out both; }
-@keyframes skyline-content-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes skyline-leave { from { opacity: 1; } to { opacity: 0; } }
 .skyline-content { position: fixed; top: 180px; left: 88px; width: 1744px; height: 900px; overflow: hidden; }
 .skyline-preview .skyline-content { top: 545px; height: 535px; }
 .skyline-library .skyline-content { top: 510px; height: 570px; }
@@ -1157,35 +1121,13 @@ svg.library-empty-icon { width: auto; }
 .skyline-home .home-section + .home-section { margin-top: 10px; }
 .skyline-home .skyline-marquee { top: 256px; }
 .skyline-home .home-section .browse-row { margin-inline-start: -80px; padding-inline-start: 80px; --reveal-end: 80px; }
-/* The layer is the artwork's own box: the wash and the top scrim are shared, so it is not a full-screen layer. */
-.skyline-home .skyline-hero-backdrop { position: fixed; top: 0; inset-inline-start: 691.2px; width: 1228.8px; height: 756px; z-index: -2; pointer-events: none; }
-/* Composited for their whole life. A layer that is promoted by a fade or the image's reveal and dropped when it ends makes
-   the layers around it, with their masks, be drawn again each time: three to four draws of the same hero per swap (#310). */
-.skyline-home :is(.skyline-marquee-art, .skyline-wash-bitmap, .hero-art-surface .skyline-backdrop) { will-change: opacity; }
-.skyline-home .skyline-hero-backdrop { will-change: transform; }
-/* TVRootHeroBackdrop framed cover fallback (253.3x380 or 380x380, top 170, trailing 150, radius 14). */
-.skyline-home .skyline-hero-cover { position: fixed; inset: 0; z-index: -2; pointer-events: none; will-change: transform; }
-.skyline-home .skyline-cover-frame { position: fixed; top: 170px; inset-inline-end: 150px; width: calc(380px * 2 / 3); height: 380px; border-radius: 14px; overflow: hidden; background: var(--silo-surface-variant); }
-.skyline-home .skyline-cover-frame[data-aspect="square"] { width: 380px; }
-.skyline-home .skyline-cover-thumbhash, .skyline-home .skyline-cover-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.skyline-home .skyline-cover-image { opacity: 0; will-change: opacity; }
-.skyline-home .skyline-cover-frame[data-art="loaded"] .skyline-cover-image { opacity: 1; transition: opacity var(--silo-fast) ease-out; }
-.skyline-home .skyline-cover-frame[data-art="cached"] .skyline-cover-image { opacity: 1; }
-:root[dir="rtl"] .skyline-home .skyline-cover-frame .hero-art-missing, .skyline-home .skyline-cover-frame .hero-art-missing { mask-image: none; }
-@media (prefers-reduced-motion: reduce) { .skyline-home .skyline-cover-frame[data-art="loaded"] .skyline-cover-image { transition: none; } }
-.skyline-hero-scrim { position: fixed; top: 0; left: 0; width: 1920px; height: 190px; z-index: -1; pointer-events: none; background: linear-gradient(rgba(0,0,0,.5), transparent); }
-.skyline-home .skyline-hero-backdrop .skyline-art-frame { inset-inline-start: 0; }
-.skyline-home .skyline-tint-wash { position: absolute; inset: 0; background: #000; }
-.skyline-wash { position: fixed; top: 0; left: 0; width: 1920px; height: 1080px; z-index: -3; pointer-events: none; }
-.skyline-home .skyline-art-frame, .details-hero .skyline-art-frame { position: absolute; top: 0; left: 691.2px; width: 1228.8px; height: 756px; overflow: hidden; mask-image: linear-gradient(to bottom, #000 0%, #000 38%, rgba(0,0,0,.88) 52%, rgba(0,0,0,.58) 68%, rgba(0,0,0,.24) 81%, transparent 90%); }
-.skyline-home .skyline-backdrop, .details-hero .skyline-backdrop { position: static; display: block; width: 100%; height: 100%; object-fit: cover; mask-image: linear-gradient(to left, #000 0%, #000 32%, transparent 100%); }
+.details-hero .skyline-art-frame { position: absolute; top: 0; left: 691.2px; width: 1228.8px; height: 756px; overflow: hidden; mask-image: linear-gradient(to bottom, #000 0%, #000 38%, rgba(0,0,0,.88) 52%, rgba(0,0,0,.58) 68%, rgba(0,0,0,.24) 81%, transparent 90%); }
+.details-hero .skyline-backdrop { position: static; display: block; width: 100%; height: 100%; object-fit: cover; mask-image: linear-gradient(to left, #000 0%, #000 32%, transparent 100%); }
 /* Right to left: the hero artwork moves to the screen's left edge and fades toward the text, which moves to the right. */
-:is(.skyline-home, .details-hero) .skyline-art-frame { left: auto; inset-inline-start: 691.2px; }
-:root[dir="rtl"] :is(.skyline-home, .details-hero, .requests-hero) .skyline-backdrop { mask-image: linear-gradient(to right, #000 0%, #000 32%, transparent 100%); }
-/* The placeholder layers (Details, and the hero scene Home, library roots and For You share) fade with the image: the frame's backing, its ThumbHash preview and the missing-art surface. */
-:root[dir="rtl"] :is(.details-hero, .skyline-home, .requests-hero) .hero-art-surface::before, :root[dir="rtl"] :is(.details-hero, .skyline-home, .requests-hero) .hero-art-thumbhash, :root[dir="rtl"] :is(.details-hero, .skyline-home, .requests-hero) .hero-art-missing { mask-image: linear-gradient(to right, #000 0%, #000 32%, transparent 100%); }
-:root[dir="rtl"] .skyline-scrim { background: linear-gradient(0deg, #000 10%, rgba(0,0,0,.4) 54%, rgba(0,0,0,.42)), linear-gradient(270deg, rgba(0,0,0,.8), transparent); }
-.skyline-home .skyline-top-scrim, .requests-preview .skyline-top-scrim { position: absolute; top: 0; left: 0; width: 100%; height: 190px; background: linear-gradient(rgba(0,0,0,.5), transparent); }
+.details-hero .skyline-art-frame { left: auto; inset-inline-start: 691.2px; }
+:root[dir="rtl"] :is(.details-hero, .requests-hero) .skyline-backdrop { mask-image: linear-gradient(to right, #000 0%, #000 32%, transparent 100%); }
+/* The placeholder layers (Details and Requests) fade with the image: the frame's backing, its ThumbHash preview and the missing-art surface. */
+:root[dir="rtl"] :is(.details-hero, .requests-hero) .hero-art-surface::before, :root[dir="rtl"] :is(.details-hero, .requests-hero) .hero-art-thumbhash, :root[dir="rtl"] :is(.details-hero, .requests-hero) .hero-art-missing { mask-image: linear-gradient(to right, #000 0%, #000 32%, transparent 100%); }
 .skyline-grid .skyline-content { top: 228px; height: 852px; }
 .skyline-grid .browse-grid { width: 1680px; }
 .browse-card, .browse-episode { color: #ededed; }
@@ -1246,17 +1188,15 @@ svg.library-empty-icon { width: auto; }
 .browse-section { margin-bottom: 32px; position: relative; }
 .browse-section-title { font-size: 30px; font-weight: 700; margin-bottom: 20px; }
 .browse-row { padding: 12px 8px; }
-.browse-card { border-width: 2px; transition: transform 120ms ease-out, border-color 120ms ease-out, box-shadow 120ms ease-out; }
+.browse-card { border-width: 2px; }
 .browse-row .browse-card { width: 212px; }
 .browse-row .browse-art { width: 208px; height: 312px; border-radius: 12px; }
 .browse-card-title { font-size: 20px; }
 .skyline-library .skyline-content:has(.library-media-shelf) { left: 72px; width: 1776px; padding-left: 16px; padding-right: 16px; }
 .library-media-shelf .browse-row { margin-inline-start: -16px; padding: 32px 24px; }
 .library-media-shelf .browse-card:focus { transform: none; border-color: transparent; box-shadow: none; }
-.library-media-shelf .browse-art { transition: transform var(--silo-fast) ease-out; }
 .library-media-shelf .browse-card-title { font-weight: 500; color: rgba(237,237,237,.45); }
 .library-media-shelf .browse-card-subtitle { font-weight: 400; color: rgba(237,237,237,.32); }
-.library-media-shelf .browse-card-title, .library-media-shelf .browse-card-subtitle { transition: transform var(--silo-fast) ease-out; }
 /* Watched tick on every card (Apple MediaCard/EpisodeThumbCard): 40px #EDEDED disc, check drawn in CSS. */
 .browse-watched { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; background: #ededed; box-shadow: 0 0 4px rgba(0,0,0,.3); }
 .browse-watched::after { content: ""; position: absolute; left: 14px; top: 8px; width: 9px; height: 18px; border: solid #000; border-width: 0 4px 4px 0; transform: rotate(45deg); }
@@ -1307,9 +1247,9 @@ svg.library-empty-icon { width: auto; }
 .home-row-glyph::after { content: ""; position: absolute; top: 10px; left: 11px; border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent #000; }
 /* Top is the 20px title gap plus Skyline's 14px card padding. Bottom is that 14px, not MediaRow's 24px default. */
 .home-section .browse-row { margin-inline-start: -40px; padding: 34px 40px 14px; }
-.home-section .browse-card { width: 176px; margin: 0; margin-inline-end: 40px; border: 0; border-radius: 0; transition: none; scroll-margin-top: 20px; }
+.home-section .browse-card { width: 176px; margin: 0; margin-inline-end: 40px; border: 0; border-radius: 0; scroll-margin-top: 20px; }
 .home-section .browse-card:focus { transform: none; box-shadow: none; }
-.home-section .browse-art { width: 176px; height: 264px; border-radius: 12px; transition: transform var(--silo-fast) ease-out; }
+.home-section .browse-art { width: 176px; height: 264px; border-radius: 12px; }
 .home-section .browse-card.skyline-continue { width: 360px; }
 /* EpisodeThumbCard.swift:352-356 rests at radius 8, y 4; CSS blur is twice the SwiftUI radius. Explore all has only the shared lift (SectionExploreAllCard.swift:37). */
 .home-section .skyline-continue .browse-art { width: 360px; height: 200px; }
@@ -1318,7 +1258,7 @@ svg.library-empty-icon { width: auto; }
 .skyline-home .home-section .browse-art { height: calc(264px * var(--poster-scale, 1)); }
 .skyline-home .home-section .skyline-continue, .skyline-home .home-section .skyline-continue .browse-art { width: calc(360px * var(--poster-scale, 1)); }
 .skyline-home .home-section .skyline-continue .browse-art { height: calc(200px * var(--poster-scale, 1)); }
-.home-section .browse-card-title, .home-section .browse-card-subtitle { padding: 0; line-height: 1.2; transition: transform var(--silo-fast) ease-out; }
+.home-section .browse-card-title, .home-section .browse-card-subtitle { padding: 0; line-height: 1.2; }
 /* TVMediaCardCaption frames the title at the artwork width (densePosterCardWidth 176 times the poster scale) and does not clip it. The subtitle is the clipped line. clientWidth floors that frame and scrollWidth ceils the ink, so a line Apple draws in full at about 152px is replaced by an ellipsis. The extra 2px is that floor plus that ceil. The negative margin keeps the card at the artwork width, and a longer line still truncates. */
 /* siloPosterTitle 24pt and siloPosterMetadata 20pt (Typography.swift:22, :25) times --silo-sf-cap-scale. Untracked Inter at
    that size keeps the Apple TV capture's 152px "The Dog Stars". */
@@ -1336,11 +1276,8 @@ svg.library-empty-icon { width: auto; }
 .skyline-explore-icon svg { width: 30px; height: 30px; }
 /* siloPosterTitle 24pt; minimumScaleFactor(0.8) shrinks a long label (exploreAllCard), then it truncates. */
 .skyline-explore-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: calc(24px * var(--silo-sf-cap-scale)); letter-spacing: 0; font-weight: 500; white-space: nowrap; }
-@keyframes skyline-appear { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .browse-card:focus { transform: none; }
-    .browse *, .browse *::before, .browse *::after { animation: none !important; transition: none !important; }
-    .skyline-route-outgoing { display: none; animation: none; }
 }
 /* Apple TVCardOutlineButtonStyle and TVCardCaption share artwork focus across screens. */
 .browse-card:not(.details-person):not(.requests-card) .browse-card-title { font-weight: 500; color: rgba(237,237,237,.45); }
@@ -1359,9 +1296,8 @@ svg.library-empty-icon { width: auto; }
 .browse-row[data-detail-section="related"] .browse-card-title { margin-top: 16px; padding-right: 0; padding-left: 0; font-size: calc(24px * var(--silo-sf-cap-scale)); font-weight: 500; line-height: 29px; text-align: center; }
 .browse-row[data-detail-section="related"] .browse-card-subtitle { padding-right: 0; padding-left: 0; font-size: calc(20px * var(--silo-sf-cap-scale)); font-weight: 400; line-height: 24px; text-align: center; }
 :is(.browse, .player-next-deck) .browse-card:focus { transform: none; border-color: transparent; box-shadow: none; }
-/* Only the lift animates, on its own layer: on a Mali-G31 Q60C (Tizen 9) the per-frame repaint of the shadow, ring and caption
-   glow transitions halved the Home frame rate (12 to 31 fps measured), so the shadow, ring and glow switch with the focus. */
-:is(.browse, .player-next-deck) .browse-card .browse-art { transition: transform var(--silo-fast) ease-out; will-change: transform; outline: 4px solid transparent; outline-offset: -2px; }
+/* The art keeps its own layer, so the focus lift rescales it on the compositor without a repaint. */
+:is(.browse, .player-next-deck) .browse-card .browse-art { will-change: transform; outline: 4px solid transparent; outline-offset: -2px; }
 :is(.browse, .player-next-deck) .browse-card:is(:focus, [aria-current="true"]) .browse-art { outline-color: rgba(255,255,255,.7); }
 /* CSS box-shadow blur is twice the SwiftUI Gaussian radius. */
 :is(.browse, .player-next-deck) .browse-card:focus .browse-art { --card-focus-scale: 1.05; transform: scale(var(--card-focus-scale)); box-shadow: 0 8px 36px rgba(0,0,0,.45); }
@@ -1370,7 +1306,6 @@ svg.library-empty-icon { width: auto; }
 .player-next-deck.home-section .skyline-continue:not(.skyline-explore):focus .browse-art { box-shadow: 0 8px 36px rgba(0,0,0,.45), 0 10px 40px rgba(0,0,0,.5); }
 /* TVCardFocusStyle.swift:150-153: Select scales the lifted card by 0.97. Reduce Motion keeps it unscaled. */
 :is(.browse, .player-next-deck) .browse-card:focus[data-pressed] .browse-art { transform: scale(calc(var(--card-focus-scale) * .97)); }
-:is(.browse, .player-next-deck) .browse-card-title, :is(.browse, .player-next-deck) .browse-card-subtitle { transition: transform var(--silo-fast) ease-out; }
 :is(.browse, .player-next-deck) .browse-card:is(:focus, [aria-current="true"]) .browse-card-title { color: #fff; }
 :is(.browse, .player-next-deck) .browse-card:is(:focus, [aria-current="true"]) .browse-card-subtitle { color: rgba(255,255,255,.92); }
 :is(.browse, .player-next-deck) .browse-card:is(:focus, [aria-current="true"]) :is(.browse-card-title, .browse-card-subtitle) { transform: translateY(max(0px, calc(var(--card-art-height) * .025 + 8px - var(--card-caption-gap)))); text-shadow: 0 0 8px rgba(255,255,255,.22), 0 0 3px rgba(255,255,255,.12); }
@@ -1440,9 +1375,6 @@ svg.library-empty-icon { width: auto; }
 .details-more-icon, .details-option-check { position: absolute; inset-inline-start: 18px; top: 50%; transform: translateY(-50%); width: 26px; height: 20px; }
 .details-more-popover .browse-button { --icon-ink: #000; }
 .details-more-popover .browse-button:focus { --icon-ink: #fff; }
-@media (prefers-reduced-motion: reduce) {
-    .details-track-popover { animation-name: skyline-appear; }
-}
 /* TVTrailerStatusPill: 24 below a movie's action row (actionColumn spacing 24), or 14 under a series' episode rail. */
 .details-trailer-status { display: inline-flex; align-items: center; gap: 14px; margin: 24px 0 0; padding: 14px 26px; border-radius: 40px; background: rgba(0,0,0,.55); border: 1.2px solid rgba(255,255,255,.18); color: #fff; font-size: calc(24px * var(--silo-sf-cap-scale)); font-weight: 600; white-space: nowrap; }
 .details-trailer-status-series { margin-top: 14px; }
@@ -1557,28 +1489,18 @@ svg.library-empty-icon { width: auto; }
 /* DescriptionTranslationStatusLabel: the translate symbol and text 6 apart, 21 medium, pulsing while translating. */
 .details-editorial .description-translation-status { display: flex; align-items: center; gap: 6px; font-size: calc(21px * var(--silo-sf-cap-scale)); }
 .description-translation-status svg { width: 1.1em; height: 1.1em; flex-shrink: 0; }
-.description-translation-status[data-translation-status="translating"] svg { animation: details-symbol-pulse 1.6s ease-in-out infinite; }
-@keyframes details-symbol-pulse { 50% { opacity: .3; } }
-/* TVDecodedLogoTitle: the logo cross-fades over the text in 0.2 s. */
 .details-editorial .requests-detail-title { position: relative; }
-.details-logo-enter { animation: details-fade-in 200ms ease-in-out both; }
-.details-title-exit { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; animation: details-fade-in 200ms ease-in-out reverse both; }
-@keyframes details-fade-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .details-logo-enter, .details-title-exit { animation: none; } }
 /* AsyncImageView .surface: ThumbHash or #0E0F12 while loading, a film mark at .3 on failure, a 0.12 s fade-in.
    Each layer takes the art's leading fade, as Apple masks the whole image view. */
 .hero-art-surface::before, .hero-art-thumbhash, .hero-art-missing { position: absolute; inset: 0; width: 100%; height: 100%; mask-image: linear-gradient(to left, #000 0%, #000 32%, transparent 100%); }
 .hero-art-surface::before { content: ""; z-index: -1; background: #0e0f12; }
-/* Home draws the backing and the ThumbHash as one bitmap (heroPlaceholder), already under the art's fade. */
-.hero-art-baked::before { display: none; }
 .hero-art-thumbhash { z-index: -1; object-fit: cover; }
 .hero-art-missing { display: flex; align-items: center; justify-content: center; }
 /* The body-size (29pt) SF Symbol film is 34.8 x 25.8. */
 .hero-art-glyph { width: 34.8px; height: auto; color: rgba(237,237,237,.3); }
 .hero-art-surface .skyline-backdrop { opacity: 0; }
-.hero-art-surface[data-art="loaded"] .skyline-backdrop { opacity: 1; transition: opacity var(--silo-fast) ease-out; }
+.hero-art-surface[data-art="loaded"] .skyline-backdrop { opacity: 1; }
 .hero-art-surface[data-art="cached"] .skyline-backdrop { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .hero-art-surface[data-art="loaded"] .skyline-backdrop { transition: none; } }
 /* TVItemDetailLoadingView cinematic layout: placeholders are white .10; nothing in it takes focus on Apple. */
 .details-loading-page { outline: none; }
 .details-hero.details-loading { height: 690px; min-height: 0; }
@@ -1589,7 +1511,6 @@ svg.library-empty-icon { width: auto; }
 /* silo-apple 3651342 TVItemDetailLoadingView.swift:125-129 and TVDetailHero.swift:596-606: 700 by 132, bottom leading. */
 .details-loading-title .details-logo { max-width: 700px; max-height: 132px; object-position: left bottom; }
 :root[dir="rtl"] .details-loading-title .details-logo { object-position: right bottom; }
-.details-loading-title .details-title-exit { top: auto; bottom: 0; }
 .details-loading-title-text { max-width: 700px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: calc(64px * var(--silo-sf-cap-scale)); font-weight: 700; line-height: 75.37px; letter-spacing: -.8px; color: #fff; }
 .details-loading-meta { display: flex; align-items: center; height: 36px; max-width: 1720px; overflow: hidden; white-space: pre; text-overflow: ellipsis; font-size: calc(24px * var(--silo-sf-cap-scale)); font-weight: 600; color: rgba(255,255,255,.76); }
 .details-loading-synopsis { width: 920px; height: 104px; overflow: hidden; }
@@ -1641,10 +1562,9 @@ svg.library-empty-icon { width: auto; }
 .details-facts-table:focus::before { content: ""; position: absolute; inset: -14px -28px; border-radius: 8px; background: rgba(255,255,255,.06); pointer-events: none; }
 /* TVSeriesModeTab: 22pt, medium or semibold when selected, 24pt sides, 52pt tall capsule, 12pt apart, white text.
    Text is 22 times --silo-sf-cap-scale with tracking tuned so Season 1 to 8 spans x100-1297 as in the Apple TV capture. */
-.browse .details-season-chips .browse-button { box-sizing: border-box; height: 52px; padding: 0 24px; margin-inline-end: 12px; border: 0; border-radius: 26px; color: #fff; font-size: calc(22px * var(--silo-sf-cap-scale)); letter-spacing: -.06px; transition: background-color var(--silo-fast) ease-out, color var(--silo-fast) ease-out, box-shadow var(--silo-fast) ease-out; }
+.browse .details-season-chips .browse-button { box-sizing: border-box; height: 52px; padding: 0 24px; margin-inline-end: 12px; border: 0; border-radius: 26px; color: #fff; font-size: calc(22px * var(--silo-sf-cap-scale)); letter-spacing: -.06px; }
 /* TVSeriesModeTabStyle's focused shadow (.28, radius 10, y 4); an unselected tab paints white after a 70ms dwell. */
-.browse .details-season-chips .browse-button:focus { background: #fff; color: #000; box-shadow: 0 4px 20px rgba(0,0,0,.28); transition-delay: 70ms; }
-.browse .details-season-chips .browse-button[aria-pressed="true"]:focus { transition-delay: 0ms; }
+.browse .details-season-chips .browse-button:focus { background: #fff; color: #000; box-shadow: 0 4px 20px rgba(0,0,0,.28); }
 /* TVSeriesDetailView.swift:578-589: while seasons load, four 170x48 pills hold a 60pt row; the row stays when they hide. */
 .details-season-placeholders { display: flex; gap: 12px; align-items: center; height: 60px; margin: 0 0 14px; padding: 0 12px; }
 .details-season-placeholders-hidden { visibility: hidden; }
@@ -1669,7 +1589,7 @@ svg.library-empty-icon { width: auto; }
 .details-hero[data-media-type="series"] .details-editorial .browse-overview.details-overview-with-parts { -webkit-line-clamp: 2; height: auto; max-height: 71px; margin-bottom: 0; }
 .details-hero[data-media-type="series"] .details-editorial .browse-overview.details-overview-with-parts.has-translation-status { -webkit-line-clamp: 1; max-height: 35.5px; }
 .details-episode-parts { display: flex; gap: 12px; margin-top: 8px; padding: 4px 0; overflow: hidden; }
-.browse .details-episode-parts .browse-button { box-sizing: border-box; flex: none; height: 38px; padding: 0 20px; border: 0; border-radius: 19px; color: #fff; background: rgba(255,255,255,.05); font-size: calc(20px * var(--silo-sf-cap-scale)); font-weight: 500; transition: background-color var(--silo-fast) ease-out, color var(--silo-fast) ease-out; }
+.browse .details-episode-parts .browse-button { box-sizing: border-box; flex: none; height: 38px; padding: 0 20px; border: 0; border-radius: 19px; color: #fff; background: rgba(255,255,255,.05); font-size: calc(20px * var(--silo-sf-cap-scale)); font-weight: 500; }
 .browse .details-episode-parts .browse-button[aria-pressed="true"] { font-weight: 600; background: rgba(255,255,255,.20); }
 .browse .details-episode-parts .browse-button:focus { background: #fff; color: #000; }
 /* EpisodeRangeTag (silo-apple 45978a13): a stack mark 4pt before "2 episodes", 10pt before the rest of the line. */
@@ -1716,7 +1636,6 @@ svg.library-empty-icon { width: auto; }
 .calendar-shelf .browse-art { width: calc(260px * var(--calendar-scale, 1)); height: calc(390px * var(--calendar-scale, 1)); }
 .calendar-event .browse-card-title { padding: 0; margin: 16px 0 2px; line-height: 32.98px; min-height: 65.96px; white-space: normal; font-size: calc(28px * var(--silo-sf-cap-scale)); font-weight: 600; color: rgba(237,237,237,.85); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .calendar-event:focus { transform: none; box-shadow: none; }
-.calendar-event .browse-art { transition: transform var(--silo-fast) ease-out; }
 .calendar-event:focus .browse-art { transform: scale(1.05); box-shadow: 0 0 0 4px rgba(255,255,255,.7); }
 .calendar-event:focus .browse-card-title { color: #ededed; }
 .calendar-event .browse-card-subtitle { margin: 0; padding: 0; font-size: calc(22px * var(--silo-sf-cap-scale)); line-height: 25.91px; color: rgba(237,237,237,.6); }
@@ -1779,7 +1698,7 @@ svg.library-empty-icon { width: auto; }
 /* TVBrowseControlPillStyle (TVBrowseFilterUI.swift:582-606): 24pt medium (×cap), fill, text and 1.04 scale animate with easeOut(0.12).
    Apple's 22pt padding sits inside a 1pt strokeBorder (:588, :598-603), so the CSS border takes 1 of the 22. The labels keep Inter's
    own spacing: at the capped size it sets "Sort · Title A–Z", "Filter" and "Shuffle" within 1px of SF Pro, where the app's tighter tracking runs 2 to 3px short. */
-.browse .browse-controls .browse-button { display: flex; align-items: center; height: 53px; margin: 0; margin-inline-end: 16px; padding: 0 21px; border: 1px solid rgba(255,255,255,.09); border-radius: 27px; background: rgba(255,255,255,.07); color: #ededed; font-size: calc(24px * var(--silo-sf-cap-scale)); font-weight: 500; transition: transform 120ms ease-out, background-color 120ms ease-out, color 120ms ease-out; }
+.browse .browse-controls .browse-button { display: flex; align-items: center; height: 53px; margin: 0; margin-inline-end: 16px; padding: 0 21px; border: 1px solid rgba(255,255,255,.09); border-radius: 27px; background: rgba(255,255,255,.07); color: #ededed; font-size: calc(24px * var(--silo-sf-cap-scale)); font-weight: 500; }
 .browse .browse-controls .browse-button > *, .browse .browse-empty-actions .browse-button > * { letter-spacing: 0; }
 /* SF Mono advances 0.618em and Roboto Mono 0.6em, so the count takes the difference as tracking (TVBrowseFilterUI.swift:51). */
 .browse .browse-controls .browse-button > .browse-control-count { letter-spacing: .33px; }
@@ -1802,7 +1721,7 @@ svg.library-empty-icon { width: auto; }
 .library-browse { font-weight: 400; }
 .library-browse * { font-family: var(--silo-font); font-weight: inherit; }
 .library-browse .catalog-grid { grid-template-columns: repeat(var(--grid-columns, 6), minmax(0, 1fr)); justify-items: center; column-gap: 40px; row-gap: 60px; padding: 0 0 48px; }
-.catalog-grid .browse-card { width: calc(260px * var(--poster-scale, 1)); padding: 0; border: 0; border-radius: 0; transition: none; }
+.catalog-grid .browse-card { width: calc(260px * var(--poster-scale, 1)); padding: 0; border: 0; border-radius: 0; }
 .catalog-grid .browse-card:focus { transform: none; box-shadow: none; }
 .catalog-grid .browse-art { width: calc(260px * var(--poster-scale, 1)); height: calc(390px * var(--poster-scale, 1)); border-radius: 12px; }
 .catalog-grid .browse-card-title { margin: 16px 0 4px; padding: 0; font-family: var(--silo-font); font-size: calc(24px * var(--silo-sf-cap-scale)); font-weight: 500; line-height: 29px; color: rgba(237,237,237,.45); text-align: center; }
@@ -1817,7 +1736,7 @@ svg.library-empty-icon { width: auto; }
    0.125px apart, sets the same width where the app's tighter tracking ran 15px short. */
 .browse-empty-state .library-empty-title { letter-spacing: .125px; }
 .browse-empty-actions { display: flex; justify-content: center; }
-.browse .browse-empty-actions .browse-button { display: flex; align-items: center; height: 53px; margin: 0; padding: 0 21px; border: 1px solid rgba(255,255,255,.09); border-radius: 27px; background: rgba(255,255,255,.07); color: #ededed; font-size: calc(24px * var(--silo-sf-cap-scale)); font-weight: 500; transition: transform 120ms ease-out, background-color 120ms ease-out, color 120ms ease-out; }
+.browse .browse-empty-actions .browse-button { display: flex; align-items: center; height: 53px; margin: 0; padding: 0 21px; border: 1px solid rgba(255,255,255,.09); border-radius: 27px; background: rgba(255,255,255,.07); color: #ededed; font-size: calc(24px * var(--silo-sf-cap-scale)); font-weight: 500; }
 .browse .browse-empty-actions .browse-button:focus { background: #ededed; color: #000; border-color: transparent; transform: scale(1.04); }
 /* TVAlphabetRail: collapsed width 18, centred in the 1020pt column. Each LetterButton is a 10×10
    monospaced semibold 10pt glyph at opacity 0.35 (SiloTheme.Skyline, LetterButton). The selected
@@ -1825,20 +1744,19 @@ svg.library-empty-icon { width: auto; }
    are 15pt in 38px chips, 4 apart, in a column that scrolls to the focused letter (TVAlphabetRail.swift:43-44).
    Unfocused, unselected letters stay siloSecondaryText (:154-159). Focus and a 0.96 press animate with
    easeOut(0.12), and the chips grow with the rail's easeOut(0.18) (:71, :148-151). Monospaced text keeps Apple's points. */
-.browse-letters { position: fixed; z-index: 3; top: 0; right: calc(32px - var(--browse-shift, 0px)); width: 18px; height: 1020px; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden auto; scrollbar-width: none; transition: width 180ms ease-out, right 180ms ease-out; }
+.browse-letters { position: fixed; z-index: 3; top: 0; right: calc(32px - var(--browse-shift, 0px)); width: 18px; height: 1020px; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden auto; scrollbar-width: none; }
 .browse-letters::-webkit-scrollbar { display: none; }
 /* TVLibraryGridView.swift:98-108 (5780c84): the 1920 column, the rail and its 32 trailing overflow the screen and centre, so the
    column sits left by half the overflow (libraryBrowseViews.ts sets the shifts) and slides with the rail's easeOut(0.18) (TVAlphabetRail.swift:67-71).
    translate, not transform, so the page's entrance rise still composes. Panels stay centred on the screen. */
-.library-browse .skyline-content > :not(.browse-letters, .browse-panel-scrim, .browse-panel) { translate: calc(-1 * var(--browse-shift, 0px)) 0; transition: translate 180ms ease-out; }
+.library-browse .skyline-content > :not(.browse-letters, .browse-panel-scrim, .browse-panel) { translate: calc(-1 * var(--browse-shift, 0px)) 0; }
 .library-browse .skyline-content:has(> .browse-letters:focus-within) > :not(.browse-letters, .browse-panel-scrim, .browse-panel) { translate: calc(-1 * var(--browse-shift-open, 0px)) 0; }
-@media (prefers-reduced-motion: reduce) { .library-browse .skyline-content > * { transition-duration: 0s; } }
-.browse-letters .browse-button { flex-shrink: 0; width: 10px; height: 10px; min-height: 0; margin: 2px 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: rgba(237, 237, 237, 0.6); font-family: var(--silo-mono); font-size: 10px; font-weight: 600; line-height: 10px; opacity: 0.35; overflow: hidden; transition: background-color 120ms ease-out, color 120ms ease-out, transform 120ms ease-out, width 180ms ease-out, height 180ms ease-out, font-size 180ms ease-out, line-height 180ms ease-out; }
+.browse-letters .browse-button { flex-shrink: 0; width: 10px; height: 10px; min-height: 0; margin: 2px 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: rgba(237, 237, 237, 0.6); font-family: var(--silo-mono); font-size: 10px; font-weight: 600; line-height: 10px; opacity: 0.35; overflow: hidden; }
 .browse-letters .browse-button[data-pressed] { transform: scale(.96); }
-@media (prefers-reduced-motion: reduce) { .browse-letters, .browse-letters .browse-button { transition-duration: 0s; } .browse-letters .browse-button[data-pressed] { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .browse-letters .browse-button[data-pressed] { transform: none; } }
 /* Open, the rail moves out with the overflow and, like Apple's ScrollView, draws on through the 60pt bottom safe area. */
 /* TVLibraryGridView.swift:100-108 puts the rail at the HStack's trailing edge with no direction override, so it sits on the left when the page is mirrored. */
-:root[dir="rtl"] .library-browse .browse-letters { right: auto; left: calc(32px - var(--browse-shift, 0px)); transition-property: width, left; }
+:root[dir="rtl"] .library-browse .browse-letters { right: auto; left: calc(32px - var(--browse-shift, 0px)); }
 :root[dir="rtl"] .library-browse .skyline-content > :not(.browse-letters, .browse-panel-scrim, .browse-panel) { translate: var(--browse-shift, 0px) 0; }
 :root[dir="rtl"] .library-browse .skyline-content:has(> .browse-letters:focus-within) > :not(.browse-letters, .browse-panel-scrim, .browse-panel) { translate: var(--browse-shift-open, 0px) 0; }
 :root[dir="rtl"] .library-browse .browse-letters[data-open], :root[dir="rtl"] .library-browse .browse-letters:focus-within { right: auto; left: calc(32px - var(--browse-shift-open, 0px)); }
@@ -1852,13 +1770,7 @@ svg.library-empty-icon { width: auto; }
    on the Apple TV (the tab body sits under the top bar). */
 .browse-panel-scrim { position: fixed; z-index: 6; top: 0; left: 0; width: 1920px; height: 1080px; background: rgba(0,0,0,.55); }
 .browse-panel { position: fixed; z-index: 7; top: 510px; left: 50%; transform: translate(-50%, -50%); border-radius: 22px; }
-/* TVBrowseFilterUI.swift:153, :259 use TVSkylinePanelChrome (shared with .skyline-panel above). TVLibraryGridView.swift:114-121:
-   the scrim and panel fade with easeOut(0.18); libraryBrowseViews.ts leavePanel fades copies of a closing panel. */
-.browse-panel-enter { animation: skyline-appear 180ms ease-out; }
-.browse.browse-panel-layer { position: fixed; z-index: 6; top: 0; left: 0; width: 0; height: 0; padding: 0; overflow: visible; background: none; pointer-events: none; }
-.browse-panel-leaving { pointer-events: none; animation: browse-panel-leave 180ms ease-out forwards; }
-@keyframes browse-panel-leave { from { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .browse-panel-enter, .browse-panel-leaving { animation: none; } }
+/* TVBrowseFilterUI.swift:153, :259 use TVSkylinePanelChrome (shared with .skyline-panel above). Tizen opens and closes it at once. */
 /* TVBrowseSortPanel: .frame(maxHeight: 720) centred on screen. A series lists up to 17 sorts, more than that holds, so the rows
    scroll as focus moves through them; a short list keeps its own height. */
 .browse-sort-panel { width: 460px; max-height: 720px; padding: 14px; display: flex; flex-direction: column; }
@@ -1884,7 +1796,7 @@ svg.library-empty-icon { width: auto; }
 .library-browse .browse-panel-section { margin: 0; padding: 20px 16px 6px; font-family: ui-monospace, monospace; font-size: 15px; font-weight: 600; letter-spacing: 2px; color: rgba(237,237,237,.6); }
 .browse-panel-note { margin: 0; padding: 18px 16px; font-size: calc(24px * var(--silo-sf-cap-scale)); color: rgba(237,237,237,.6); }
 /* TVBrowsePanelRowStyle (TVBrowseFilterUI.swift:614-630): the white fill animates with easeOut(0.12). */
-.browse .browse-panel .browse-panel-row { display: flex; align-items: center; width: 100%; margin: 0 0 4px; padding: 13px 16px; border: 0; border-radius: 12px; background: transparent; color: #ededed; font-size: calc(24px * var(--silo-sf-cap-scale)); font-weight: 400; text-align: start; white-space: nowrap; transition: background-color 120ms ease-out, color 120ms ease-out; }
+.browse .browse-panel .browse-panel-row { display: flex; align-items: center; width: 100%; margin: 0 0 4px; padding: 13px 16px; border: 0; border-radius: 12px; background: transparent; color: #ededed; font-size: calc(24px * var(--silo-sf-cap-scale)); font-weight: 400; text-align: start; white-space: nowrap; }
 /* Row type per TVBrowseFilterUI: sort 26, facets 25, Match and Options rows 23, Done 25 semibold, values 24. */
 /* TVBrowseSortPanel (TVBrowseFilterUI.swift:125-155): a VStack(spacing: 4) puts 4 above each row and none below the last; rows are 13 + 32 + 13, a 62 pitch on the Apple TV. */
 .browse .browse-sort-panel .browse-panel-row { margin: 4px 0 0; font-size: calc(26px * var(--silo-sf-cap-scale)); line-height: 32px; }
@@ -1916,17 +1828,17 @@ svg.library-empty-icon { width: auto; }
 .personal-lists .personal-page { padding-bottom: 80px; }
 .personal-lists .browse-title { margin: 0 0 40px; font-size: 64px; font-weight: 700; line-height: 77px; color: #ededed; }
 .personal-lists .personal-filters { position: static; display: flex; gap: 14px; width: auto; margin: 0 0 40px; }
-.personal-lists .personal-filters .browse-button { margin: 0; padding: 12px 28px; border: 1px solid rgba(255,255,255,.09); border-radius: 999px; background: rgba(255,255,255,.07); color: #ededed; font-size: 24px; font-weight: 600; line-height: 1.2; transition: transform 120ms ease-out, opacity 120ms ease-out; }
+.personal-lists .personal-filters .browse-button { margin: 0; padding: 12px 28px; border: 1px solid rgba(255,255,255,.09); border-radius: 999px; background: rgba(255,255,255,.07); color: #ededed; font-size: 24px; font-weight: 600; line-height: 1.2; }
 .personal-lists .personal-filters .browse-button[aria-pressed="true"] { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.1); color: #ededed; }
 .personal-lists .personal-filters .browse-button:focus { background: #ededed; color: #000; border-color: transparent; box-shadow: none; transform: scale(1.04); }
 .personal-lists .personal-filters .browse-button:active { opacity: .82; }
 .personal-lists .personal-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); column-gap: 40px; row-gap: 60px; justify-items: center; width: 1760px; padding: 0; }
-.personal-lists .personal-grid .browse-card { width: 176px; margin: 0; padding: 0; border: 0; border-radius: 0; transition: none; }
+.personal-lists .personal-grid .browse-card { width: 176px; margin: 0; padding: 0; border: 0; border-radius: 0; }
 .personal-lists .personal-grid .browse-card:focus { transform: none; border-color: transparent; box-shadow: none; }
-.personal-lists .personal-grid .browse-art { width: 176px; height: 264px; border-radius: 12px; transition: transform 120ms ease-out, box-shadow 120ms ease-out; }
+.personal-lists .personal-grid .browse-art { width: 176px; height: 264px; border-radius: 12px; }
 .personal-lists .personal-grid .browse-card:focus .browse-art { transform: scale(1.05); box-shadow: 0 8px 18px rgba(0,0,0,.45), 0 0 0 4px rgba(255,255,255,.7); }
-.personal-lists .personal-grid .browse-card-title { margin: 22px 0 0; padding: 0; font: 500 24px/29px var(--silo-font); color: rgba(237,237,237,.45); transition: color 120ms ease-out, text-shadow 120ms ease-out; }
-.personal-lists .personal-grid .browse-card-subtitle { margin: 4px 0 0; padding: 0; font: 400 20px/24px var(--silo-font); color: rgba(237,237,237,.32); transition: color 120ms ease-out, text-shadow 120ms ease-out; }
+.personal-lists .personal-grid .browse-card-title { margin: 22px 0 0; padding: 0; font: 500 24px/29px var(--silo-font); color: rgba(237,237,237,.45); }
+.personal-lists .personal-grid .browse-card-subtitle { margin: 4px 0 0; padding: 0; font: 400 20px/24px var(--silo-font); color: rgba(237,237,237,.32); }
 .personal-lists .personal-grid .browse-card:focus .browse-card-title { color: #fff; font-weight: 500; text-shadow: 0 0 8px rgba(255,255,255,.22), 0 0 3px rgba(255,255,255,.12); }
 .personal-lists .personal-grid .browse-card:focus .browse-card-subtitle { color: rgba(255,255,255,.92); font-weight: 400; text-shadow: 0 0 8px rgba(255,255,255,.22), 0 0 3px rgba(255,255,255,.12); }
 .personal-lists .personal-loading,
@@ -2010,7 +1922,7 @@ svg.library-empty-icon { width: auto; }
 .browse[data-view^="person:"] .person-filmography-filters { display: flex; gap: 8px; padding: 8px 0; margin: 0 0 28px; }
 /* PersonFilterButton: siloCaption 22, 22/10 padding with the stroke drawn over the frame (PersonDetailView.swift:802-814,837-851).
    The 1px border sits inside the box, so 21/9 padding keeps Apple's 46px frame. */
-.browse[data-view^="person:"] .person-filmography-filters .browse-button { margin: 0; padding: 9px 21px; border-width: 1px; border-radius: 999px; font-size: calc(22px * var(--silo-sf-cap-scale)); font-weight: 400; line-height: 26px; letter-spacing: -.25px; background: rgba(21, 23, 28, 0.55); color: rgba(237, 237, 237, 0.6); border-color: rgba(255, 255, 255, 0.08); transition: transform var(--silo-fast) ease-out; }
+.browse[data-view^="person:"] .person-filmography-filters .browse-button { margin: 0; padding: 9px 21px; border-width: 1px; border-radius: 999px; font-size: calc(22px * var(--silo-sf-cap-scale)); font-weight: 400; line-height: 26px; letter-spacing: -.25px; background: rgba(21, 23, 28, 0.55); color: rgba(237, 237, 237, 0.6); border-color: rgba(255, 255, 255, 0.08); }
 .browse[data-view^="person:"] .person-filmography-filters .browse-button[aria-pressed="true"] { background: #0e0f12; color: var(--silo-text); border-color: rgba(255, 255, 255, 0.16); }
 .browse[data-view^="person:"] .person-filmography-filters .browse-button:focus { outline: none; background: rgba(14, 15, 18, 0.8); color: var(--silo-text); border-color: rgba(237, 237, 237, 0.85); box-shadow: inset 0 0 0 1px rgba(237, 237, 237, 0.85); transform: scale(1.06); }
 .browse[data-view^="person:"] .person-filmography-filters .browse-button[aria-pressed="true"]:focus { background: #0e0f12; }
@@ -2126,7 +2038,7 @@ svg.library-empty-icon { width: auto; }
 .audiobook-state-line { margin: 0; font-size: 29px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 880px; }
 .audiobook-state-detail { margin: 5px 0 0; font-size: 22px; color: rgba(255, 255, 255, .55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 880px; }
 .audiobook-actions { display: flex; align-items: center; gap: 18px; margin-top: 50px; }
-.audiobook-pill { display: inline-flex; align-items: center; justify-content: center; gap: 16px; flex-shrink: 0; white-space: nowrap; box-sizing: border-box; height: 76px; margin: 0; padding: 0 22px; border: 0; border-radius: 38px; font: inherit; font-size: 29px; font-weight: 600; color: #fff; background: rgba(255, 255, 255, .10); box-shadow: 0 2px 4px rgba(0, 0, 0, .14); outline: none; transition: background var(--silo-fast), color var(--silo-fast), scale var(--silo-fast) ease-out; }
+.audiobook-pill { display: inline-flex; align-items: center; justify-content: center; gap: 16px; flex-shrink: 0; white-space: nowrap; box-sizing: border-box; height: 76px; margin: 0; padding: 0 22px; border: 0; border-radius: 38px; font: inherit; font-size: 29px; font-weight: 600; color: #fff; background: rgba(255, 255, 255, .10); box-shadow: 0 2px 4px rgba(0, 0, 0, .14); outline: none; }
 .audiobook-pill-primary { padding: 0 22px; font-size: 29px; background: rgba(255, 255, 255, .10); }
 .audiobook-pill-secondary { padding: 0 20px; font-size: 26px; background: rgba(0, 0, 0, .52); }
 .audiobook-pill svg { width: 36px; height: 36px; flex: none; }
@@ -2151,12 +2063,12 @@ svg.library-empty-icon { width: auto; }
 .audiobook-section { display: flex; flex-direction: column; gap: 14px; }
 .audiobook-section-title { margin: 0; font-size: 38px; font-weight: 600; }
 .audiobook-about-card { position: relative; padding: 8px 0; }
-.browse .browse-button.audiobook-about-stop { position: absolute; inset: -12px -32px; width: calc(100% + 64px); height: calc(100% + 24px); z-index: 0; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 16px; font: inherit; background: transparent; outline: none; transition: background var(--silo-fast), transform var(--silo-fast) ease-out; }
-.browse .browse-button.audiobook-about-stop::before { content: ""; position: absolute; inset: 0; border-radius: 16px; background: transparent; pointer-events: none; transition: background var(--silo-fast); }
+.browse .browse-button.audiobook-about-stop { position: absolute; inset: -12px -32px; width: calc(100% + 64px); height: calc(100% + 24px); z-index: 0; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 16px; font: inherit; background: transparent; outline: none; }
+.browse .browse-button.audiobook-about-stop::before { content: ""; position: absolute; inset: 0; border-radius: 16px; background: transparent; pointer-events: none; }
 /* The shared .browse .browse-button:focus fills white; AboutBlock draws a faint highlight plate behind full-contrast text. */
 .browse .browse-button.audiobook-about-stop:focus { background: transparent; color: inherit; border-color: transparent; box-shadow: none; }
 .browse .browse-button.audiobook-about-stop:focus::before { background: rgba(255, 255, 255, .08); }
-.browse .browse-button.audiobook-about-stop:is(:active, [data-pressed]) ~ .audiobook-about-columns { transform: scale(.99); transition: transform var(--silo-fast) ease-out; }
+.browse .browse-button.audiobook-about-stop:is(:active, [data-pressed]) ~ .audiobook-about-columns { transform: scale(.99); }
 .audiobook-about-columns { position: relative; z-index: 1; pointer-events: none; display: flex; align-items: flex-start; gap: 80px; width: 100%; }
 .audiobook-about-overview { flex: 1 1 0; max-width: 1000px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .audiobook-about { margin: 0; font-size: 26px; line-height: 1.35; color: rgba(255, 255, 255, .86); display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
@@ -2169,7 +2081,7 @@ svg.library-empty-icon { width: auto; }
 .audiobook-fact-label { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 2px; color: rgba(255, 255, 255, .5); }
 .audiobook-fact-value { margin: 0; font-size: 23px; line-height: 1.3; color: rgba(255, 255, 255, .9); }
 .audiobook-rows { display: flex; flex-direction: column; gap: 10px; max-width: 1380px; }
-.audiobook-row { position: relative; display: flex; align-items: center; gap: 20px; box-sizing: border-box; margin: 0; padding: 22px 30px; border: 0; border-radius: 8px; overflow: hidden; font: inherit; text-align: start; color: #fff; background: rgba(255, 255, 255, .06); outline: none; transition: transform var(--silo-fast), background var(--silo-fast); }
+.audiobook-row { position: relative; display: flex; align-items: center; gap: 20px; box-sizing: border-box; margin: 0; padding: 22px 30px; border: 0; border-radius: 8px; overflow: hidden; font: inherit; text-align: start; color: #fff; background: rgba(255, 255, 255, .06); outline: none; }
 .browse .browse-button.audiobook-row:focus { background: #fff; color: #000; border-color: transparent; transform: scale(1.015); box-shadow: 0 8px 18px rgba(0, 0, 0, .4); }
 @media (prefers-reduced-motion: reduce) { .browse .browse-button.audiobook-row:focus { transform: none; } }
 .audiobook-row-icon { flex: none; width: 40px; height: 28px; color: rgba(255, 255, 255, .72); }
@@ -2192,7 +2104,7 @@ svg.library-empty-icon { width: auto; }
 .audiobook-description-body { flex: 1 1 auto; min-width: 0; max-width: 1080px; max-height: 1080px; overflow-y: auto; scrollbar-width: none; box-sizing: border-box; padding: 120px 24px 160px; margin-inline-start: -24px; }
 .audiobook-description-body .audiobook-section-title { margin-bottom: 28px; }
 .audiobook-passages { display: flex; flex-direction: column; gap: 0; }
-.browse .browse-button.audiobook-passage { display: block; width: calc(100% + 48px); box-sizing: border-box; margin-inline: -24px; padding: 10px 24px; border: 0; border-radius: 16px; font: inherit; font-size: 28px; font-weight: 400; line-height: 1.4; text-align: start; white-space: normal; color: rgba(255, 255, 255, .72); background: transparent; outline: none; transition: background var(--silo-fast), color var(--silo-fast); }
+.browse .browse-button.audiobook-passage { display: block; width: calc(100% + 48px); box-sizing: border-box; margin-inline: -24px; padding: 10px 24px; border: 0; border-radius: 16px; font: inherit; font-size: 28px; font-weight: 400; line-height: 1.4; text-align: start; white-space: normal; color: rgba(255, 255, 255, .72); background: transparent; outline: none; }
 .browse .browse-button.audiobook-passage-paragraph { margin-top: 26px; }
 .browse .browse-button.audiobook-passage:focus { background: rgba(255, 255, 255, .08); color: #fff; border-color: transparent; box-shadow: none; }
 .audiobook-chapter[data-current="true"] { background: rgba(255, 255, 255, .10); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
@@ -2305,7 +2217,7 @@ svg.library-empty-icon { width: auto; }
 .watch-party-strip-subtitle { font-size: calc(20px * var(--silo-sf-cap-scale)); font-weight: 400; white-space: nowrap; color: var(--silo-secondary); }
 .watch-party-room .watch-party-strip { display: flex; align-items: flex-start; gap: 24px; padding: 14px 12px; margin: 0 -12px; overflow: hidden; white-space: normal; }
 .watch-party-ui .watch-party-strip-card { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 120px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; color: inherit; text-align: start; outline: none; }
-.watch-party-strip-poster { position: relative; display: block; box-sizing: border-box; width: 120px; height: 180px; overflow: visible; border-radius: 10px; background: #222; outline: 1px solid rgba(255,255,255,.12); transition: transform .15s ease-out; }
+.watch-party-strip-poster { position: relative; display: block; box-sizing: border-box; width: 120px; height: 180px; overflow: visible; border-radius: 10px; background: #222; outline: 1px solid rgba(255,255,255,.12); }
 .watch-party-strip-art, .watch-party-strip-art .browse-art-image { display: block; width: 100%; height: 100%; border-radius: 10px; object-fit: cover; }
 .watch-party-ui .watch-party-strip-card:focus { background: none; color: inherit; border-color: transparent; box-shadow: none; outline: none; }
 .watch-party-strip-card:focus .watch-party-strip-poster { transform: scale(1.05); outline: 5px solid var(--silo-text); outline-offset: 8px; }
@@ -2331,7 +2243,7 @@ svg.library-empty-icon { width: auto; }
 .watch-party-hero-vote .watch-party-hero-title { font-size: calc(60px * var(--silo-sf-cap-scale)); font-weight: 700; letter-spacing: -1.2px; line-height: 66px; }
 .watch-party-room .watch-party-ballot { display: flex; align-items: flex-start; gap: 28px; margin: 0 -88px; padding: 28px 88px; overflow: hidden; white-space: normal; }
 .watch-party-ui .watch-party-candidate { flex: none; border-radius: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 220px; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; }
-.watch-party-candidate-poster { position: relative; display: block; box-sizing: border-box; width: 220px; height: 330px; margin-bottom: 14px; overflow: visible; border-radius: 12px; background: #222; outline: 1px solid rgba(255,255,255,.12); transition: transform .15s ease-out; }
+.watch-party-candidate-poster { position: relative; display: block; box-sizing: border-box; width: 220px; height: 330px; margin-bottom: 14px; overflow: visible; border-radius: 12px; background: #222; outline: 1px solid rgba(255,255,255,.12); }
 .watch-party-candidate-art, .watch-party-candidate-art .browse-art-image { display: block; width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }
 .watch-party-candidate-leader .watch-party-candidate-poster { outline-color: rgba(237,237,237,.35); }
 .watch-party-ui .watch-party-candidate:focus { background: none; color: inherit; border-color: transparent; box-shadow: none; outline: none; }
@@ -2378,7 +2290,7 @@ button.watch-party-seat-invite { box-sizing: content-box; padding: 0; margin: 0;
 .watch-party-picker-chrome { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 80px; padding: 0 0 24px; }
 .watch-party-picker-name { font-size: calc(26px * var(--silo-sf-cap-scale)); font-weight: 600; color: #fff; }
 .watch-party-picker-tools { display: flex; align-items: center; gap: 36px; }
-.watch-party-ui .watch-party-chrome-icon { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 56px; height: 56px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: transparent; color: rgba(255,255,255,.62); outline: none; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.watch-party-ui .watch-party-chrome-icon { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 56px; height: 56px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: transparent; color: rgba(255,255,255,.62); outline: none; }
 .watch-party-ui .watch-party-chrome-icon .watch-party-icon { width: 28px; height: 28px; }
 .watch-party-ui .watch-party-chrome-icon:focus { background: #fff; color: #0c0c0d; }
 .watch-party-shelf { position: relative; z-index: 1; }
@@ -2435,7 +2347,7 @@ button.watch-party-seat-invite { box-sizing: content-box; padding: 0; margin: 0;
 .watch-party-episodes-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .watch-party-episode-rail { align-self: stretch; margin: 0 -88px; padding: 14px 88px 24px; }
 .watch-party-episode { display: inline-flex; vertical-align: top; flex: none; flex-direction: column; align-items: flex-start; gap: 8px; box-sizing: border-box; width: 400px; margin: 0; margin-inline-end: 36px; padding: 0; border: 0; background: none; text-align: start; color: #fff; outline: none; }
-.watch-party-episode-still { position: relative; display: block; box-sizing: border-box; width: 400px; height: 225px; overflow: hidden; border-radius: 12px; background: rgba(255,255,255,.1); transition: transform .15s ease-out; }
+.watch-party-episode-still { position: relative; display: block; box-sizing: border-box; width: 400px; height: 225px; overflow: hidden; border-radius: 12px; background: rgba(255,255,255,.1); }
 .watch-party-episode-still .browse-art-image { display: block; width: 100%; height: 100%; object-fit: cover; }
 .watch-party-episode:focus { background: none; color: #fff; }
 .watch-party-episode:focus .watch-party-episode-still { transform: scale(1.04); outline: 5px solid var(--silo-text); outline-offset: 6px; }
@@ -2453,7 +2365,7 @@ button.watch-party-seat-invite { box-sizing: content-box; padding: 0; margin: 0;
    so "Mark as Watched" spans Apple's 187 px (Inter runs wider than SF Pro at the same point size); the
    focused row is a white 74 px capsule, 18 px in from each side; Remove is the system red. The screen behind is not dimmed. */
 .card-menu-scrim { display: block; background: transparent; }
-.card-menu { position: fixed; display: flex; flex-direction: column; box-sizing: border-box; width: 451px; padding: 20px 16px; border: 2px solid rgba(255,255,255,.16); border-radius: 44px; background: rgba(255,255,255,.05); backdrop-filter: blur(40px); box-shadow: 0 24px 60px rgba(0,0,0,.35); animation: skyline-appear 150ms ease-out; }
+.card-menu { position: fixed; display: flex; flex-direction: column; box-sizing: border-box; width: 451px; padding: 20px 16px; border: 2px solid rgba(255,255,255,.16); border-radius: 44px; background: rgba(255,255,255,.05); backdrop-filter: blur(40px); box-shadow: 0 24px 60px rgba(0,0,0,.35); }
 .card-menu-row { position: relative; isolation: isolate; display: flex; align-items: center; gap: 19px; box-sizing: border-box; min-height: 66px; margin: 0; padding: 17px 17px 17px 21px; border: 0; outline: none; background: transparent; color: #ededed; font: inherit; font-size: calc(25.7px * var(--silo-sf-cap-scale)); line-height: 32px; font-weight: 500; text-align: start; --icon-ink: #000; }
 /* The focus capsule is 74 px tall on the 66 px pitch, so it overhangs the row by 4 px above and below. */
 .card-menu-row:focus::before { content: ""; position: absolute; z-index: -1; top: -4px; right: 0; bottom: -4px; left: 0; border-radius: 37px; background: #fff; box-shadow: 0 8px 18px rgba(0,0,0,.35); }
@@ -2512,13 +2424,11 @@ button.watch-party-seat-invite { box-sizing: content-box; padding: 0; margin: 0;
    TVPillButtonStyle (TVDetailActions.swift:745,771): Select presses to 0.98 of the focus scale, easing out over SiloTheme.fastDuration.
    The individual `scale` property multiplies the focus transform, so the ratio is exact and the focus rules stay as they are.
    Used by Request detail actions (RequestDetailView.swift:398) and Watch Party (WatchPartyComponents.swift:389). */
-:is(.requests-detail-actions .browse-button, .watch-party-ui .watch-party-button) { transition: scale var(--silo-fast) ease-out; }
 :is(.requests-detail-actions .browse-button, .watch-party-ui .watch-party-button)[data-pressed] { scale: .98; }
 /* TVSeriesModeTabStyle (TVSeriesDetailView.swift:1291), shared by the Watch Party picker (WatchPartyMediaPicker.swift:891): 0.98, snapped. */
 :is(.details-season-chips .browse-button, .watch-party-season-tab)[data-pressed] { transform: scale(.98); }
 /* TVAnchoredEpisodeButtonStyle (TVEpisodeRail.swift:477-481): opacity 0.96 over easeOut fastDuration.
    Its lift is tvCardLift(isFocused:) without isPressed, so the 0.97 art scale of plain cards does not apply. */
-.details-series-rail .browse-card { transition: transform 120ms ease-out, border-color 120ms ease-out, box-shadow 120ms ease-out, opacity var(--silo-fast) ease-out; }
 .details-series-rail .browse-card[data-pressed] { opacity: .96; }
 @media (prefers-reduced-motion: no-preference) {
     .browse .details-series-rail .browse-card:focus[data-pressed] .browse-art { transform: scale(var(--card-focus-scale)); }
@@ -2528,7 +2438,7 @@ button.watch-party-seat-invite { box-sizing: content-box; padding: 0; margin: 0;
 /* TVRatingActionButton (silo-apple c4cbdeb4): the star circle, the editing pill it widens into, and the hint line,
    which hangs 12px under the row without taking layout space. */
 .details-editorial .browse-actions { position: relative; }
-.details-rating .details-rating-star { width: 34px; height: 34px; margin: 2px; fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; transition: fill .18s ease-in-out, stroke .18s ease-in-out; }
+.details-rating .details-rating-star { width: 34px; height: 34px; margin: 2px; fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
 .details-rating.is-rated .details-rating-star { fill: var(--silo-rating-star); stroke: var(--silo-rating-star); }
 .details-rating.is-nudged .details-rating-star { stroke: var(--silo-rating-star); }
 .details-rating:focus .details-rating-star { stroke: var(--silo-rating-ink); }
@@ -2537,7 +2447,7 @@ button.watch-party-seat-invite { box-sizing: content-box; padding: 0; margin: 0;
 .details-editorial .details-circle.details-rating.is-editing { gap: 9px; padding: 0; padding-inline: 21px 27px; background: #fff; color: #000; }
 .details-editorial .details-circle.details-rating.is-editing:is(:active, [data-pressed]) { transform: none; }
 .details-rating-caption { padding-inline: 6px 9px; font-size: 18px; font-weight: 700; letter-spacing: 1.8px; color: rgba(0, 0, 0, .55); white-space: nowrap; }
-.details-rating .details-rating-chevron { width: 24px; height: 24px; fill: none; stroke: rgba(0, 0, 0, .85); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: stroke .12s ease-out; }
+.details-rating .details-rating-chevron { width: 24px; height: 24px; fill: none; stroke: rgba(0, 0, 0, .85); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .details-rating .details-rating-chevron[data-enabled="false"] { stroke: rgba(0, 0, 0, .22); }
 [dir="rtl"] .details-rating .details-rating-chevron { transform: scaleX(-1); }
 .details-rating-stars { display: inline-flex; gap: 9px; }
@@ -2554,7 +2464,6 @@ button.watch-party-seat-invite { box-sizing: content-box; padding: 0; margin: 0;
 .details-editorial .details-personal-rating { display: inline-flex; flex-shrink: 0; align-items: center; gap: 8px; color: #fff; }
 .details-personal-rating-label { font-size: calc(21px * var(--silo-sf-cap-scale)); font-weight: 600; opacity: .72; }
 .details-personal-rating .details-personal-rating-star { width: 19px; height: 19px; margin-inline-end: -2px; fill: var(--silo-rating-star); stroke: var(--silo-rating-star); stroke-width: 1.6; stroke-linejoin: round; }
-@media (prefers-reduced-motion: reduce) { .details-rating :is(.details-rating-star, .details-rating-chevron) { transition: none; } }
 
 /* Customize Rows (silo-apple b4da090b TVHomeCustomizeOverlay.swift): an opaque page with a faint top glow (:85-92),
    88 px Skyline safe area, 52 top, 44 bottom and 22 between the banner, rows and footer (:190, :251-253).
@@ -2563,7 +2472,7 @@ button.watch-party-seat-invite { box-sizing: content-box; padding: 0; margin: 0;
 .rows-editor-page { box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; height: 100vh; padding: 52px 88px 44px; }
 .rows-editor-page svg { flex-shrink: 0; }
 /* compressedStatusBanner (:286-332). */
-.rows-editor-banner { display: flex; align-items: center; gap: 18px; padding: 18px 26px; border-radius: 20px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); transition: box-shadow var(--silo-fast) ease-in-out; }
+.rows-editor-banner { display: flex; align-items: center; gap: 18px; padding: 18px 26px; border-radius: 20px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
 .rows-editor-banner.is-moving { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55); }
 .rows-editor-banner-icon { width: 30px; height: 30px; color: rgba(255,255,255,.85); }
 .rows-editor-banner.is-moving .rows-editor-banner-icon { color: #fff; }
@@ -2585,7 +2494,7 @@ button.watch-party-seat-invite { box-sizing: content-box; padding: 0; margin: 0;
 .rows-editor-hidden-header { display: flex; align-items: center; gap: 10px; padding-block-start: 14px; padding-inline-start: 10px; font-family: var(--silo-mono); font-size: 16px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: rgba(255,255,255,.5); }
 .rows-editor-hidden-icon { width: 20px; height: 20px; }
 /* TVArrangeRowCard (:1075-1172). */
-.rows-editor .rows-editor-row { display: flex; align-items: center; flex-shrink: 0; gap: 22px; width: 100%; margin: 0; padding: 14px 24px; box-sizing: border-box; border: 0; border-radius: 18px; background: rgba(255,255,255,.09); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); color: #fff; text-align: start; transition: transform var(--silo-fast) ease-out, background-color var(--silo-fast) ease-out, opacity var(--silo-fast) ease-out; }
+.rows-editor .rows-editor-row { display: flex; align-items: center; flex-shrink: 0; gap: 22px; width: 100%; margin: 0; padding: 14px 24px; box-sizing: border-box; border: 0; border-radius: 18px; background: rgba(255,255,255,.09); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); color: #fff; text-align: start; }
 .rows-editor .rows-editor-row.is-hidden { background: rgba(255,255,255,.04); opacity: .55; }
 .rows-editor .rows-editor-row:focus { outline: none; background: rgba(255,255,255,.95); box-shadow: inset 0 0 0 2px #fff, 0 6px 14px rgba(0,0,0,.4); color: #000; opacity: 1; transform: scale(1.008); }
 .rows-editor .rows-editor-row.is-grabbed { background: #fff; box-shadow: inset 0 0 0 3.5px #fff, 0 10px 24px rgba(255,255,255,.28); color: #000; transform: scale(1.022); }
@@ -2616,9 +2525,9 @@ button.watch-party-seat-invite { box-sizing: content-box; padding: 0; margin: 0;
 .rows-editor-row:focus .rows-editor-eye, .rows-editor-row.is-grabbed .rows-editor-eye { color: rgba(0,0,0,.8); }
 .rows-editor-move-icon { box-sizing: border-box; width: 44px; height: 34px; padding: 7px 0; border-radius: 999px; background: rgba(0,0,0,.82); color: #fff; }
 /* footerBar (:453-494): glass pills, Done a little brighter; dimmed while a row is grabbed. */
-.rows-editor-footer { display: flex; gap: 18px; padding-top: 4px; transition: opacity var(--silo-fast) ease-out; }
+.rows-editor-footer { display: flex; gap: 18px; padding-top: 4px; }
 .rows-editor-page.is-grabbing .rows-editor-footer { opacity: .35; }
-.rows-editor .rows-editor-pill { display: flex; align-items: center; gap: 10px; margin: 0; padding: 15px 26px; border: 0; border-radius: 999px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); color: rgba(255,255,255,.9); font-size: calc(22px * var(--silo-sf-cap-scale)); font-weight: 600; transition: transform var(--silo-fast) ease-out; }
+.rows-editor .rows-editor-pill { display: flex; align-items: center; gap: 10px; margin: 0; padding: 15px 26px; border: 0; border-radius: 999px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); color: rgba(255,255,255,.9); font-size: calc(22px * var(--silo-sf-cap-scale)); font-weight: 600; }
 .rows-editor .rows-editor-pill.is-done { background: rgba(255,255,255,.18); }
 .rows-editor .rows-editor-pill:focus { outline: none; background: #fff; box-shadow: inset 0 0 0 2px #fff; color: #000; transform: scale(1.04); }
 .rows-editor-pill-icon { width: 22px; height: 22px; }
@@ -2638,7 +2547,7 @@ button.watch-party-seat-invite { box-sizing: content-box; padding: 0; margin: 0;
 .rows-editor-add-header { display: flex; align-items: center; justify-content: space-between; }
 .rows-editor-add-title { margin: 0; font-size: calc(38px * var(--silo-sf-cap-scale)); font-weight: 700; color: #fff; }
 .rows-editor-add-tabs { display: flex; gap: 16px; }
-.rows-editor .rows-editor-add-done, .rows-editor .rows-editor-add-tab { margin: 0; padding: 12px 26px; border: 0; border-radius: 999px; background: var(--silo-selected); color: var(--silo-text); font-size: calc(22px * var(--silo-sf-cap-scale)); font-weight: 600; transition: transform var(--silo-fast) ease-out; }
+.rows-editor .rows-editor-add-done, .rows-editor .rows-editor-add-tab { margin: 0; padding: 12px 26px; border: 0; border-radius: 999px; background: var(--silo-selected); color: var(--silo-text); font-size: calc(22px * var(--silo-sf-cap-scale)); font-weight: 600; }
 .rows-editor .rows-editor-add-done { background: #fff; color: #000; }
 .rows-editor .rows-editor-add-tab[aria-pressed="true"] { box-shadow: inset 0 0 0 2px rgba(255,255,255,.7); }
 .rows-editor .rows-editor-add-done:focus, .rows-editor .rows-editor-add-tab:focus { outline: none; background: #fff; color: #000; transform: scale(1.06); }
@@ -2646,7 +2555,7 @@ button.watch-party-seat-invite { box-sizing: content-box; padding: 0; margin: 0;
 .rows-editor-add-group { display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; }
 .rows-editor-add-group-title { margin: 0; font-size: calc(22px * var(--silo-sf-cap-scale)); font-weight: 700; color: var(--silo-secondary); }
 .rows-editor-add-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 24px; }
-.rows-editor .rows-editor-add-card { display: flex; align-items: center; gap: 18px; margin: 0; padding: 20px; border: 0; border-radius: 16px; background: rgba(255,255,255,.08); color: #fff; text-align: start; transition: transform var(--silo-fast) ease-out; }
+.rows-editor .rows-editor-add-card { display: flex; align-items: center; gap: 18px; margin: 0; padding: 20px; border: 0; border-radius: 16px; background: rgba(255,255,255,.08); color: #fff; text-align: start; }
 .rows-editor .rows-editor-add-card:focus { outline: none; background: rgba(255,255,255,.2); box-shadow: 0 12px 28px rgba(0,0,0,.5); transform: scale(1.05); }
 .rows-editor-add-symbol, .rows-editor-add-poster { position: relative; display: flex; flex-shrink: 0; align-items: center; justify-content: center; overflow: hidden; background: rgba(255,255,255,.12); }
 .rows-editor-add-symbol { width: 60px; height: 60px; border-radius: 12px; }
@@ -2661,9 +2570,6 @@ button.watch-party-seat-invite { box-sizing: content-box; padding: 0; margin: 0;
 .rows-editor-add-status { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding-top: 40px; font-size: calc(24px * var(--silo-sf-cap-scale)); color: var(--silo-secondary); }
 .rows-editor-add-status p { margin: 0; }
 .rows-editor-add-note { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; font-size: calc(20px * var(--silo-sf-cap-scale)); color: var(--silo-secondary); }
-@media (prefers-reduced-motion: reduce) {
-    .rows-editor .rows-editor-row, .rows-editor .rows-editor-pill, .rows-editor-banner, .rows-editor-footer, .rows-editor .rows-editor-add-card, .rows-editor .rows-editor-add-tab, .rows-editor .rows-editor-add-done { transition: none; }
-}
 
 .inbox-rows { display: flex; flex-direction: column; gap: 14px; padding: 8px 4px; }
 .inbox-rows > button { width: 100%; text-align: start; }

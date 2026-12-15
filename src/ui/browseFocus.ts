@@ -78,7 +78,7 @@ export interface View {
     readonly prepare?: () => void;
     /** False while a library view has no committed data to remember. */
     readonly ready?: boolean;
-    /** Stable through loading/data renders; a same-group change drifts incoming content. */
+    /** Stable through loading/data renders; a new key is a new route. */
     readonly transition?: { readonly key: string; readonly group: string };
     /** Identifies the view; re-showing the same name keeps each zone's last focused item. */
     readonly name: string;
@@ -109,9 +109,6 @@ export class FocusHost {
     private readonly scroll = new SkylineScroll();
     private readonly visits = new Map<string, VisitSnapshot>();
     private visitHeld = false;
-    private outgoing: HTMLElement | undefined;
-    private incoming: HTMLElement[] = [];
-    private transitionTimer: number | undefined;
     private press: { item: FocusItem; started: number; timer: number | undefined; cancelled: boolean } | undefined;
     /** One Play claim per Details visit. tvOS retries it; a failed claim used to leave body focused until the next key. */
     private playClaim: { visit: string; attempts: number; waits: number; finished: boolean; timer: number | undefined; moved: boolean; awaitingPrimary: boolean } | undefined;
@@ -177,44 +174,12 @@ export class FocusHost {
         const holding = sameVisit && held !== undefined && held.element === document.activeElement ? this.focused() : undefined;
         this.cancelPress();
         const changed = (this.view?.transition?.key ?? this.view?.name) !== (view.transition?.key ?? view.name);
-        const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const animate = changed && this.view !== undefined && this.container.classList.contains("skyline-root") && !reduced;
-        const drift = view.transition !== undefined && view.transition.group === this.view?.transition?.group;
-        if (changed || reduced) {
-            this.clearTransition();
-            this.scroll.stop();
-        }
-        if (animate) {
-            const outgoing = document.createElement("div");
-            outgoing.className = [...this.container.classList].filter((name) => name !== "browse").concat("skyline-route-outgoing").join(" ");
-            for (const child of this.container.childNodes) outgoing.appendChild(child.cloneNode(true));
-            const originals = Array.from(this.container.querySelectorAll<HTMLElement>(".skyline-content, .browse-row"));
-            const copies = Array.from(outgoing.querySelectorAll<HTMLElement>(".skyline-content, .browse-row"));
-            outgoing.setAttribute("aria-hidden", "true");
-            // Chrome stays mounted in the live container and must remain above the snapshot.
-            outgoing.querySelectorAll(".browse-nav, .skyline-selector, .skyline-dropdown-scrim").forEach((node) => node.remove());
-            outgoing.querySelectorAll("[id], [data-focus], [data-section], button, input").forEach((node) => {
-                node.removeAttribute("id");
-                node.removeAttribute("data-focus");
-                node.removeAttribute("data-section");
-                node.setAttribute("tabindex", "-1");
-            });
-            this.container.parentElement?.appendChild(outgoing);
-            copies.forEach((node, index) => {
-                const original = originals[index];
-                if (original === undefined) return;
-                node.scrollTop = original.scrollTop;
-                node.scrollLeft = original.scrollLeft;
-            });
-            outgoing.scrollTop = this.container.scrollTop;
-            this.outgoing = outgoing;
-            this.transitionTimer = window.setTimeout(() => this.clearTransition(), 200);
-        }
-        // A Details focus scroll already on its way when this repaint starts. The repaint's own reveal cannot
-        // stand in for it: the old focused node is gone by then, so it cannot tell an Up move from a Down one.
-        const revealViewport = this.viewport();
-        const revealing = sameVisit && view.name.startsWith("item:") ? this.scroll.motion(revealViewport) : undefined;
+        // Tizen divergence (docs/parity-decisions.md): routes swap with no snapshot fade. Cloning the page for it
+        // re-rastered and re-decoded every image on a CPU-raster TV.
+        if (changed) this.scroll.stop();
         const previous = sameVisit ? this.locate(document.activeElement) : undefined;
+        // Rows a Details repaint adds or removes above focus must not move the focused card: the reveal already ran at once.
+        const focusedTop = sameVisit && view.name.startsWith("item:") ? previous?.item.element.getBoundingClientRect().top : undefined;
         const kept = previous === undefined ? undefined : { zone: previous.zone.id, key: previous.item.key };
         const unchanged = sameVisit ? kept ?? focus ?? this.memoryTarget() : undefined;
         const previousZone = view.zones.find(zone => zone.id === previous?.zone.id);
@@ -260,32 +225,23 @@ export class FocusHost {
         if (held !== undefined && holding !== undefined && focused?.zone === holding.zone && focused.key === holding.key && repainted !== undefined && heldSelect()?.element !== repainted) moveSelect(held, repainted);
         const sameIdentity = unchanged !== undefined && focused?.zone === unchanged.zone && focused.key === unchanged.key;
         if ((sameIdentity || returnSnap) && visit !== undefined && !retainedPerson) {
-            // Repainting the same identity (including a dismissed modal) must keep its viewport, and a
-            // Details focus scroll already on its way carries on along its own curve.
+            // Repainting the same identity (including a dismissed modal) must keep its viewport.
             this.scroll.stop();
             this.applyVisit(visit);
-            if (revealing !== undefined) {
-                // Rows the repaint added or removed above the focused one move its anchor: aim there, shifting the whole
-                // curve so the move keeps its remaining time. The reveal's own focus direction wins over the scroll's:
-                // an Up move that interrupted a move down can still scroll down.
-                const element = this.locate(document.activeElement)?.item.element;
-                const aim = element === undefined ? undefined : this.scroll.revealTarget(element, this.container, revealViewport, revealing.up ?? revealing.top < revealing.fromTop);
-                this.scroll.resume(revealViewport, aim === undefined ? revealing : { ...revealing, fromLeft: revealing.fromLeft + aim.left - revealing.left, fromTop: revealing.fromTop + aim.top - revealing.top, left: aim.left, top: aim.top });
-            }
             const element = this.locate(document.activeElement)?.item.element;
+            if (focusedTop !== undefined && element !== undefined) {
+                const shift = element.getBoundingClientRect().top - focusedTop;
+                if (Math.abs(shift) >= 1) this.viewport().scrollTop += shift;
+            }
             if ((this.container.dataset.view === "search" || this.container.dataset.view?.startsWith("person:") || this.container.classList.contains("section-catalog") || this.container.classList.contains("library-browse") || this.container.classList.contains("requests-hub") || this.container.classList.contains("details-series-scene") || this.container.classList.contains("accounts-screen") || this.container.dataset.view === "watchParty:lobby" || element?.closest(".settings-modal-options, .audiobook-description-body") != null) && element !== undefined) {
                 const viewport = element.closest<HTMLElement>(".browse-panel-list, .settings-modal-options, .settings-pane, .skyline-content, .accounts-rail, .accounts-pane, .accounts-settings, .audiobook-description-body") ?? this.container;
                 const card = element.getBoundingClientRect(), bounds = viewport.getBoundingClientRect();
                 if (card.top < bounds.top + 12 || card.bottom > bounds.bottom - 32 || !this.insideRow(element)) this.scroll.reveal(element, this.container);
             }
         }
-        // Details anchors must win over a repaint's saved intermediate animation position.
+        // Details anchors must win over a repaint's saved position.
         const element = this.locate(document.activeElement)?.item.element;
-        if ((view.name.startsWith("item:") || view.name.startsWith("audiobook:")) && element !== undefined) this.scroll.restoreDetailsAnchor(element, this.container, true);
-        if (animate) {
-            this.incoming = Array.from(this.container.querySelectorAll<HTMLElement>(".skyline-content > :not(.skyline-pills), .skyline-marquee"));
-            for (const node of this.incoming) node.classList.add(drift && !node.classList.contains("skyline-marquee") ? "skyline-content-drift" : "skyline-content-enter");
-        }
+        if ((view.name.startsWith("item:") || view.name.startsWith("audiobook:")) && element !== undefined) this.scroll.restoreDetailsAnchor(element, this.container);
         const current = this.locate(document.activeElement);
         if (press !== undefined && this.press === press && !changed && !document.hidden && current?.zone.id === pressed?.zone && current?.item.key === pressed?.key && current?.item.quickAction !== undefined && enabled(current.item.element)) {
             press.item = current.item;
@@ -418,7 +374,6 @@ export class FocusHost {
     stop(): void {
         this.cancelPress();
         this.detach.disconnect();
-        this.clearTransition();
         this.cancelPlayClaim();
         this.scroll.stop();
         if (this.listening) {
@@ -434,15 +389,6 @@ export class FocusHost {
             this.press = undefined;
             this.listening = false;
         }
-    }
-
-    private clearTransition(): void {
-        if (this.transitionTimer !== undefined) window.clearTimeout(this.transitionTimer);
-        this.outgoing?.remove();
-        for (const node of this.incoming) node.classList.remove("skyline-content-enter", "skyline-content-drift");
-        this.incoming = [];
-        this.outgoing = undefined;
-        this.transitionTimer = undefined;
     }
 
     listen(): void {

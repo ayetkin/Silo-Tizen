@@ -199,8 +199,8 @@ test("top-bar dropdown open/close cycle avoids duplicate blur/layout thrash (#84
             + `p50=${percentile(openTimes, 50)}ms p95=${percentile(openTimes, 95)}ms leavingBackdrop=${leavingBackdrop ?? "missing"}`,
         );
 
-        assert.notEqual(leavingBackdrop, null, "closing dropdown must produce a leaving ghost copy so backdrop-filter check is non-vacuous");
-        assert.equal(leavingBackdrop, "none", "leaving dropdown ghost must not duplicate GPU backdrop-filter blur while next panel opens");
+        // Tizen divergence (docs/parity-decisions.md "No motion"): a closing dropdown leaves no ghost, so no second backdrop-filter blur runs.
+        assert.equal(leavingBackdrop, null, "closing dropdown must not leave a ghost copy");
         assert.ok(diff.layouts <= 35, `expected <= 35 layouts across 5 dropdown cycles, got ${diff.layouts}`);
         assert.ok(diff.styleRecalcs <= 120, `expected <= 120 style recalcs across 5 dropdown cycles, got ${diff.styleRecalcs}`);
     } finally {

@@ -374,7 +374,7 @@ test("Party options lists Apple's rows with their values, opens on Close and clo
     } finally { await tv.page.context().close(); }
 });
 
-test("Party options uses Settings row focus and pressed motion and closes on release", async () => {
+test("Party options uses Settings row focus and pressed look and closes on release", async () => {
     const { tv } = await inLobby();
     try {
         await button(tv, "options").click();
@@ -968,14 +968,14 @@ test("removing suggestions before the focused card keeps that card on screen", a
     } finally { await tv.page.context().close(); }
 });
 
-// WatchPartyButtonStyle on tvOS is TVPillButtonStyle(.compact, stabilizesFocusMotion) at silo-apple dce56e3c (WatchPartyComponents.swift:389): no focus scale, Select presses to 0.98, easeOut 0.12 s.
+// WatchPartyButtonStyle on tvOS is TVPillButtonStyle(.compact, stabilizesFocusMotion) at silo-apple dce56e3c (WatchPartyComponents.swift:389): no focus scale, Select presses to 0.98. Tizen snaps the press (docs/parity-decisions.md "No motion").
 // TVSeriesModeTabStyle (TVSeriesDetailView.swift:1291): the Season tab shares the Series detail's 0.98, snapped.
 for (const reduced of [false, true]) {
-    test(`Watch Party buttons press to 0.98 on held Select and animate it (reduced motion: ${reduced})`, async () => {
+    test(`Watch Party buttons snap to 0.98 on held Select (reduced motion: ${reduced})`, async () => {
         const { tv } = await inLobby();
         try {
             await tv.page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
-            await assertPressedLook(tv, button(tv, "choose"), { focusScale: 1, heldScale: 0.98, heldOpacity: 1, animates: "scale" }, reduced);
+            await assertPressedLook(tv, button(tv, "choose"), { focusScale: 1, heldScale: 0.98, heldOpacity: 1 }, reduced);
         } finally { await tv.page.context().close(); }
     });
     test(`the picker's season tab snaps to 0.98 on held Select (reduced motion: ${reduced})`, async () => {

@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clampedAccent, GRAIN_SIDE, grainTile, meshColors, meshPoints, REFERENCE_DATE_MS, sampleMesh } from "../../src/ui/marqueeBackdrop.ts";
+import { clampedAccent, GRAIN_SIDE, grainTile, meshColors, meshPoints, sampleMesh } from "../../src/ui/marqueeBackdrop.ts";
 
 test("accents are #RRGGBB only, clamped to saturation 0.7 and brightness 0.45 to 0.8 in HSB", () => {
     assert.deepEqual(clampedAccent("#FF0000"), [204, 61, 61]);
@@ -43,7 +43,6 @@ test("mesh points follow BrandLightLayer: staged middle and centre, drifting by 
     assert.ok(Math.abs((signIn[4]?.[1] ?? 0) - (0.5 - 0.08 * a)) < 1e-9);
     const halfway = meshPoints(0.5, 0);
     assert.ok(Math.abs((halfway[5]?.[1] ?? 0) - 0.46) < 1e-9, "stages interpolate linearly");
-    assert.equal(REFERENCE_DATE_MS, Date.UTC(2001, 0, 1));
 });
 
 test("mesh colours are the staged palettes, black along the bottom, and the corners render exactly", () => {

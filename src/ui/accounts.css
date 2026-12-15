@@ -15,7 +15,7 @@
 .accounts-rail[data-overflow-above="true"], .accounts-pane[data-overflow-above="true"] { --fade-top: transparent; }
 .accounts-rail[data-overflow-below="true"], .accounts-pane[data-overflow-below="true"] { --fade-bottom: transparent; }
 .accounts-chevrons { display: flex; justify-content: center; align-items: center; gap: 10px; height: 24px; flex: none; color: rgba(237, 237, 237, 0.5); }
-.accounts-chevrons svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity 120ms ease-out; }
+.accounts-chevrons svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
 [data-overflow-above="true"] + .accounts-chevrons svg:first-child, [data-overflow-below="true"] + .accounts-chevrons svg:last-child { opacity: 1; }
 .accounts-rail { width: 520px; flex-shrink: 0; box-sizing: content-box; }
 .accounts-pane { width: 784px; gap: 16px; }
@@ -29,7 +29,6 @@
 .accounts-screen button:focus { color: #000; background: #ededed; outline: none; border-color: transparent; box-shadow: none; }
 /* Animate focus independently so pressing and releasing can replace its scale without a transition. */
 @property --account-focus-scale { syntax: "<number>"; inherits: false; initial-value: 1; }
-.accounts-rail button, .accounts-pane > button { transition: --account-focus-scale var(--silo-fast) ease-out, background-color var(--silo-fast) ease-out, color var(--silo-fast) ease-out, box-shadow var(--silo-fast) ease-out; }
 .accounts-pane > button { transform: scale(var(--account-focus-scale)); }
 .accounts-pane > button:focus { --account-focus-scale: 1.03; }
 .accounts-rail button:is(:active, [data-pressed]), .accounts-pane > button:is(:active, [data-pressed]) { transform: scale(.98); }
@@ -79,7 +78,6 @@
 .accounts-settings > p { font-size: calc(20px * var(--silo-sf-cap-scale)); line-height: normal; font-weight: 400; margin: 14px 0 0; padding: 0 24px; }
 .accounts-settings .accounts-destructive { color: #b00020; }
 .accounts-settings .accounts-destructive:focus { color: #d22f3f; }
-@media (prefers-reduced-motion: reduce) { .accounts-screen * { transition: none; } }
 /* Right to left: the text column is on the right, so the shade darkens toward it and the wordmark hangs from that edge. */
 .accounts-screen[dir="rtl"] .accounts-scrim { background-image: linear-gradient(to top, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0) 35%), linear-gradient(to left, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.55) 30%, rgba(0, 0, 0, 0.2) 58%, rgba(0, 0, 0, 0.1) 80%, rgba(0, 0, 0, 0.3) 100%); }
 .accounts-screen[dir="rtl"] .accounts-wordmark { object-position: right; }
